@@ -46,8 +46,6 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.4",
     "@types/helmet": "^4.0.0",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/multer": "^2.0.0",
     "@types/node": "^24.9.1",
     "@types/nodemailer": "^7.0.4",
     "@types/swagger-jsdoc": "^6.0.4",
@@ -64,11 +62,10 @@
     "nodemon": "^3.1.11",
     "prettier": "^3.7.4",
     "prisma": "^6.19.1",
-    "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.3"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
+    "*{ts,tsx}": [
       "eslint --fix",
       "prettier --write"
     ]

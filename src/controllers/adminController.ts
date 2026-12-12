@@ -33,7 +33,7 @@ export const getUsers = async (_req: Request, res: Response) => {
 };
 
 /**
- * UPDATE USER ROLE (SUPERADMIN only)
+ * UPDATE USER ROLE (ADMIN or SUPERADMIN)
  */
 export const updateUserRole = async (
   req: Request,

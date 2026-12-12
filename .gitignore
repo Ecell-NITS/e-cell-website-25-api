@@ -100,3 +100,4 @@ coverage/
 
 # Generated access logs
 access.log
+.Docs/

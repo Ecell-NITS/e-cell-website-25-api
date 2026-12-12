@@ -21,6 +21,8 @@ import startupExpoRoutes from './routes/events/startupExpo.routes';
 import businessHackathonRoutes from './routes/events/businessHackathon.routes';
 import treasureApplyRoutes from './routes/events/treasureApply.routes';
 import recruitmentRoutes from './routes/recruitment.routes';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerSpec } from './config/swagger';
 
 const app = express();
 
@@ -31,7 +33,6 @@ app.use(helmet());
 const allowedOrigins = ['http://localhost:3000', env.CLIENT_URL].filter(
   Boolean
 );
-
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -53,6 +54,11 @@ app.use(cookieParser());
 // ── Health check (used by Render & keep-alive ping) ──
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/version', (_req, res) => res.json({ version: '1.0.0' }));
+
+//Swagger docs endpoint additon
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// Raw JSON of the spec (for Postman, codegen, other tools)
+app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
 
 // ── Routes ──
 app.use('/api/auth', authRoutes);

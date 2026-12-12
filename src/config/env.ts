@@ -1,7 +1,8 @@
 import dotenv from 'dotenv';
 import path from 'path';
 
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+// override: true, so the project .env wins over a DATABASE_URL set in the shell.
+dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: true });
 
 // 🔐 Validate required env vars ONCE
 if (!process.env.JWT_SECRET) {

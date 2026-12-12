@@ -12,21 +12,26 @@ const router = Router();
  * /api/admin/users:
  *   get:
  *     tags: [Admin]
- *     summary: List all users (SUPERADMIN only)
+ *     summary: List all users (ADMIN or SUPERADMIN)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Count and list of users }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not a SUPERADMIN }
+ *       403: { description: Not an ADMIN or SUPERADMIN }
  */
-router.get('/users', verifyToken, requireRole(Role.SUPERADMIN), getUsers);
+router.get(
+  '/users',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  getUsers
+);
 
 /**
  * @openapi
  * /api/admin/make-admin/{userId}:
  *   put:
  *     tags: [Admin]
- *     summary: Give a user the ADMIN role (SUPERADMIN only)
+ *     summary: Give a user the ADMIN role (ADMIN or SUPERADMIN)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: userId
@@ -36,13 +41,13 @@ router.get('/users', verifyToken, requireRole(Role.SUPERADMIN), getUsers);
  *     responses:
  *       200: { description: Role changed to ADMIN }
  *       400: { description: User already has this role }
- *       403: { description: Not a SUPERADMIN }
+ *       403: { description: Not an ADMIN or SUPERADMIN }
  *       404: { description: User not found }
  */
 router.put(
   '/make-admin/:userId',
   verifyToken,
-  requireRole(Role.SUPERADMIN),
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
   (req, res) => updateUserRole(req, res, Role.ADMIN)
 );
 
@@ -51,7 +56,7 @@ router.put(
  * /api/admin/make-client/{userId}:
  *   put:
  *     tags: [Admin]
- *     summary: Set a user back to CLIENT (SUPERADMIN only)
+ *     summary: Set a user back to CLIENT (ADMIN or SUPERADMIN)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: userId
@@ -61,13 +66,13 @@ router.put(
  *     responses:
  *       200: { description: Role changed to CLIENT }
  *       400: { description: User already has this role }
- *       403: { description: Not a SUPERADMIN, or this is the last SUPERADMIN }
+ *       403: { description: Not an ADMIN or SUPERADMIN, or this is the last SUPERADMIN }
  *       404: { description: User not found }
  */
 router.put(
   '/make-client/:userId',
   verifyToken,
-  requireRole(Role.SUPERADMIN),
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
   (req, res) => updateUserRole(req, res, Role.CLIENT)
 );
 

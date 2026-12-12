@@ -14,6 +14,7 @@ export default [
       parser: tsParser,
       globals: {
         ...globals.node,
+        
         process: 'readonly',
         console: 'readonly',
         __dirname: 'readonly',

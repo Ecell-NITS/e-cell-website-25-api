@@ -27,9 +27,12 @@ model User {
   github     String?
   instagram  String?
   facebook   String?
-
+  department   String?
+  year         String?
+  teamId       String?
 
   refreshTokens        RefreshToken[]
+
   applications         RecruitmentApplication[]
 
   createdAt DateTime @default(now())

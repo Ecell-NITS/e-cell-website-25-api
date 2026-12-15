@@ -224,6 +224,15 @@ export const getQueries = async (_req: Request, res: Response) => {
   }
 };
 
+export const getUnreadCount = async (_req: Request, res: Response) => {
+  try {
+    const count = await prisma.query.count({ where: { read: false } });
+    res.json({ count });
+  } catch {
+    res.status(500).json({ error: 'Failed to count unread queries' });
+  }
+};
+
 export const getQueryById = async (req: Request, res: Response) => {
   try {
     const query = await prisma.query.findUnique({

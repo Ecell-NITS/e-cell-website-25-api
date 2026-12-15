@@ -87,10 +87,7 @@ temp/
 .cache/
 .eslintcache
 
-# JetBrains IDE
-*.iml
-.idea/
-.
+
 # Coverage
 coverage/
 
@@ -100,4 +97,4 @@ coverage/
 
 # Generated access logs
 access.log
-./Docs/
+/Docs/

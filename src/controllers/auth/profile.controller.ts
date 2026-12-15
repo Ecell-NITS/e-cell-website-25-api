@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { updateProfileSchema } from '../../validators/auth.validator';
 import { AppError } from '../../utils/AppError';
 import prisma from '../../utils/prisma';
+import { normaliseDepartment } from '../../services/departments';
 
 /* =======================
    GET CURRENT USER
@@ -19,6 +20,7 @@ export const getMe = async (req: Request, res: Response) => {
       email: true,
       bio: true,
       role: true,
+      department: true,
       userimg: true,
       picture: true,
       linkedin: true,
@@ -117,6 +119,12 @@ export const updateProfile = async (
       prismaData.userimg = data.picture;
       delete prismaData.picture;
     }
+    if (data.department !== undefined) {
+      prismaData.department =
+        data.department.trim() === ''
+          ? null
+          : normaliseDepartment(data.department);
+    }
 
     const updatedUser = await prisma.user.update({
       where: { id: req.user.id },
@@ -126,6 +134,7 @@ export const updateProfile = async (
         name: true,
         email: true,
         bio: true,
+        department: true,
         picture: true,
         userimg: true,
         linkedin: true,

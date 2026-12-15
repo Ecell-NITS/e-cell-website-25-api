@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../prisma/client';
 import { Role } from '@prisma/client';
+import { normaliseDepartment } from '../services/departments';
 
 /**
  * GET ALL USERS (Admin / Superadmin)
@@ -13,6 +14,7 @@ export const getUsers = async (_req: Request, res: Response) => {
         name: true,
         email: true,
         role: true,
+        department: true,
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
@@ -35,6 +37,71 @@ export const getUsers = async (_req: Request, res: Response) => {
 /**
  * UPDATE USER ROLE (ADMIN or SUPERADMIN)
  */
+/**
+ * UPDATE USER DEPARTMENT (ADMIN or SUPERADMIN)
+ * Empty text clears the value. Other text is normalised to one of the 10 codes.
+ */
+export const updateUserDepartment = async (req: Request, res: Response) => {
+  const userId = req.params.userId as string;
+  const raw = (req.body as { department?: unknown }).department;
+
+  if (!userId) {
+    return res.status(400).json({
+      status: 'error',
+      message: 'User ID is required',
+    });
+  }
+
+  if (raw !== null && raw !== undefined && typeof raw !== 'string') {
+    return res.status(400).json({
+      status: 'error',
+      message: 'Department must be text',
+    });
+  }
+
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const department = text === '' ? null : normaliseDepartment(text);
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'User not found',
+      });
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { department },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        department: true,
+        createdAt: true,
+      },
+    });
+
+    return res.status(200).json({
+      status: 'success',
+      message: 'User department updated',
+      data: updated,
+    });
+  } catch (error) {
+    console.error('UPDATE DEPARTMENT ERROR:', error);
+    return res.status(500).json({
+      status: 'error',
+      message: 'Failed to update user department',
+    });
+  }
+};
+
 export const updateUserRole = async (
   req: Request,
   res: Response,

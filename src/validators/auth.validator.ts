@@ -4,6 +4,7 @@ export const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   name: z.string().min(2),
+  department: z.string().max(80).optional(),
   bio: z.string().optional(),
   linkedin: z.string().optional(),
   github: z.string().optional(),
@@ -42,6 +43,7 @@ export const updatePassSchema = z.object({
 
 export const updateProfileSchema = z.object({
   name: z.string().min(2).optional(),
+  department: z.string().max(80).optional(),
   bio: z.string().optional(),
   picture: z.string().optional(),
   role: z.string().optional(),

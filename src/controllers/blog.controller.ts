@@ -342,14 +342,28 @@ export const getDraftBlog = async (req: Request, res: Response) => {
   }
 };
 
+const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
+
+// Public blog lookup. Accepts a blog id or a title slug, but only returns accepted blogs.
 export const getBlogBySlug = async (req: Request, res: Response) => {
   const { slug } = req.params;
   if (!slug || Array.isArray(slug)) {
     return res.status(400).json({ error: 'Invalid slug.' });
   }
   try {
-    const blogs = await prisma.blog.findMany();
-    const blog = blogs.find(b => toSlug(b.title ?? '') === slug);
+    if (OBJECT_ID_RE.test(slug)) {
+      const byId = await prisma.blog.findUnique({ where: { id: slug } });
+      if (byId?.isAccepted) {
+        return res.status(200).json(byId);
+      }
+    }
+
+    const acceptedBlogs = await prisma.blog.findMany({
+      where: { isAccepted: true },
+      orderBy: { timeStamp: 'desc' },
+    });
+    const wantedSlug = slug.toLowerCase();
+    const blog = acceptedBlogs.find(b => toSlug(b.title ?? '') === wantedSlug);
     if (blog) res.status(200).json(blog);
     else res.status(404).json({ error: 'Blog not found.' });
   } catch {

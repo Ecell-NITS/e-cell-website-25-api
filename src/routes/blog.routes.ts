@@ -160,7 +160,8 @@ blogRoutes.get('/getblogs/:blogId', getBlogById);
  * /api/blog/getBySlug/{slug}:
  *   get:
  *     tags: [Blog]
- *     summary: Read one blog by slug
+ *     summary: Read one accepted blog by id or title slug
+ *     description: Returns only accepted blogs. A blog id is checked first, then the title slug.
  *     parameters:
  *       - name: slug
  *         in: path
@@ -168,7 +169,7 @@ blogRoutes.get('/getblogs/:blogId', getBlogById);
  *         schema: { type: string }
  *     responses:
  *       200: { description: The blog }
- *       404: { description: Blog not found }
+ *       404: { description: Blog not found or not accepted }
  */
 blogRoutes.get('/getBySlug/:slug', getBlogBySlug);
 /**

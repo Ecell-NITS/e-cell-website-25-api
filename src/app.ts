@@ -14,6 +14,7 @@ import adminRoutes from './routes/adminRoutes';
 import queryRoutes from './routes/queryRoutes';
 import newsletterRoutes from './routes/newsletterRoutes';
 import uploadRoutes from './routes/upload.routes';
+import webinarRoutes from './routes/webinarRoutes';
 
 import adovationRoutes from './routes/events/adovation.routes';
 import bidwiseRoutes from './routes/events/bidwise.routes';
@@ -67,6 +68,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/query', queryRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/webinars', webinarRoutes);
 app.use('/api/blog', blogRoutes);
 app.use('/api/comment', commentRoutes);
 

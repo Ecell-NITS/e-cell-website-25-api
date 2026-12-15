@@ -41,6 +41,33 @@ model User {
   @@map("users")
 }
 
+enum WebinarStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  ENDED
+}
+
+model Webinar {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String?
+  date        DateTime
+  time        String?
+  venue       String?
+  speaker     String?
+  link        String?
+  tags        String[]      @default([])
+  coverImage  String?
+  registered  Int           @default(0)
+  status      WebinarStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([date])
+  @@map("webinars")
+}
+
 model RefreshToken {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   token       String   @unique

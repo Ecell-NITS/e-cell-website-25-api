@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   sendQuery,
   getQueries,
+  getUnreadCount,
   getQueryById,
   markRead,
   markUnread,
@@ -56,6 +57,24 @@ router.get(
   verifyToken,
   requireRole(Role.ADMIN, Role.SUPERADMIN),
   getQueries
+);
+
+/**
+ * @openapi
+ * /api/query/unread-count:
+ *   get:
+ *     tags: [Query]
+ *     summary: Count unread contact messages (ADMIN or SUPERADMIN)
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "{ count: number }" }
+ *       403: { description: Wrong role }
+ */
+router.get(
+  '/unread-count',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  getUnreadCount
 );
 
 /**

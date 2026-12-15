@@ -15,6 +15,7 @@ import queryRoutes from './routes/queryRoutes';
 import newsletterRoutes from './routes/newsletterRoutes';
 import uploadRoutes from './routes/upload.routes';
 import webinarRoutes from './routes/webinarRoutes';
+import adminBlogRoutes from './routes/adminBlogRoutes';
 
 import adovationRoutes from './routes/events/adovation.routes';
 import bidwiseRoutes from './routes/events/bidwise.routes';
@@ -64,6 +65,7 @@ app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
 // ── Routes ──
 app.use('/api/auth', authRoutes);
 app.use('/api/user', userRoutes);
+app.use('/api/admin/blogs', adminBlogRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/query', queryRoutes);
 app.use('/api/newsletter', newsletterRoutes);

@@ -4,6 +4,10 @@ import {
   updateUserDepartment,
   updateUserRole,
 } from '../controllers/adminController';
+import {
+  getAnalytics,
+  exportAnalytics,
+} from '../controllers/adminAnalyticsController';
 import { verifyToken } from '../middlewares/verifyToken';
 import { requireRole } from '../middlewares/requireRole';
 
@@ -112,6 +116,48 @@ router.put(
   verifyToken,
   requireRole(Role.ADMIN, Role.SUPERADMIN),
   (req, res) => updateUserRole(req, res, Role.CLIENT)
+);
+
+/**
+ * @openapi
+ * /api/admin/analytics:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Analytics for the admin dashboard (ADMIN or SUPERADMIN)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: range
+ *         in: query
+ *         schema: { type: string, enum: [7d, 30d, 90d] }
+ *     responses:
+ *       200: { description: Analytics JSON }
+ */
+router.get(
+  '/analytics',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  getAnalytics
+);
+
+/**
+ * @openapi
+ * /api/admin/analytics/export:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Export users, applications or team members as CSV
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: type
+ *         in: query
+ *         schema: { type: string, enum: [users, applications, team] }
+ *     responses:
+ *       200: { description: CSV file }
+ */
+router.get(
+  '/analytics/export',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  exportAnalytics
 );
 
 export default router;

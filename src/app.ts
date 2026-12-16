@@ -16,6 +16,7 @@ import newsletterRoutes from './routes/newsletterRoutes';
 import uploadRoutes from './routes/upload.routes';
 import webinarRoutes from './routes/webinarRoutes';
 import adminBlogRoutes from './routes/adminBlogRoutes';
+import adminEmailRoutes from './routes/adminEmailRoutes';
 
 import adovationRoutes from './routes/events/adovation.routes';
 import bidwiseRoutes from './routes/events/bidwise.routes';
@@ -32,9 +33,11 @@ const app = express();
 app.use(helmet());
 
 // ── CORS (allow both local dev & production frontend) ──
-const allowedOrigins = ['http://localhost:3000', env.CLIENT_URL].filter(
-  Boolean
-);
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:4100',
+  env.CLIENT_URL,
+].filter(Boolean);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -66,6 +69,7 @@ app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
 app.use('/api/auth', authRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/admin/blogs', adminBlogRoutes);
+app.use('/api/admin/email', adminEmailRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/query', queryRoutes);
 app.use('/api/newsletter', newsletterRoutes);

@@ -1,0 +1,48 @@
+import { z } from 'zod';
+
+const stringList = z.array(z.string().trim().max(200)).max(100).optional();
+
+/**
+ * Body for POST /api/admin/email/preview.
+ * Only the known segment keys are allowed. Unknown keys give a 400 error.
+ */
+export const audienceSegmentSchema = z.strictObject({
+  sources: stringList,
+  roles: stringList,
+  emailDomains: stringList,
+  recruitmentType: z.string().trim().max(50).optional(),
+  recruitmentStatus: z.string().trim().max(50).optional(),
+  techDomain: z.string().trim().max(50).optional(),
+  teams: stringList,
+  departments: stringList,
+  event: z.string().trim().max(50).optional(),
+  search: z.string().trim().max(200).optional(),
+});
+
+export type AudienceSegmentInput = z.infer<typeof audienceSegmentSchema>;
+
+const subjectField = z
+  .string()
+  .trim()
+  .min(3, 'Subject must be at least 3 characters')
+  .max(150, 'Subject is too long');
+
+const htmlField = z
+  .string()
+  .trim()
+  .min(10, 'Email body must be at least 10 characters')
+  .max(200000, 'Email body is too long');
+
+/** Body for POST /api/admin/email/test. */
+export const testEmailSchema = z.strictObject({
+  subject: subjectField,
+  html: htmlField,
+  segment: audienceSegmentSchema.optional(),
+});
+
+/** Body for POST /api/admin/email/send. */
+export const sendCampaignSchema = z.strictObject({
+  subject: subjectField,
+  html: htmlField,
+  segment: audienceSegmentSchema.optional(),
+});

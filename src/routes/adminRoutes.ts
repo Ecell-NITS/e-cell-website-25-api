@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getUsers,
+  makeTeamLead,
   updateUserDepartment,
   updateUserRole,
 } from '../controllers/adminController';
@@ -8,6 +9,14 @@ import {
   getAnalytics,
   exportAnalytics,
 } from '../controllers/adminAnalyticsController';
+import {
+  addTeamMember,
+  deleteTeamMember,
+  exportTeamMembers,
+  getTeams,
+  listTeamMembers,
+  updateTeamMember,
+} from '../controllers/adminTeamController';
 import { verifyToken } from '../middlewares/verifyToken';
 import { requireRole } from '../middlewares/requireRole';
 
@@ -116,6 +125,190 @@ router.put(
   verifyToken,
   requireRole(Role.ADMIN, Role.SUPERADMIN),
   (req, res) => updateUserRole(req, res, Role.CLIENT)
+);
+
+/**
+ * @openapi
+ * /api/admin/make-team-lead/{userId}:
+ *   put:
+ *     tags: [Admin]
+ *     summary: Make a user the lead of one team (SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: userId
+ *         in: path
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [teamId]
+ *             properties:
+ *               teamId: { type: string }
+ *     responses:
+ *       200: { description: User is now team lead for the team }
+ *       400: { description: teamId missing, admin user, or already lead of this team }
+ *       401: { description: Missing or invalid token }
+ *       403: { description: Not a SUPERADMIN, or target is a SUPERADMIN }
+ *       404: { description: User or team not found }
+ */
+router.put(
+  '/make-team-lead/:userId',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  makeTeamLead
+);
+
+/**
+ * @openapi
+ * /api/admin/teams:
+ *   get:
+ *     tags: [Admin]
+ *     summary: List teams (ADMIN or SUPERADMIN)
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Count and list of teams }
+ *       401: { description: Missing or invalid token }
+ *       403: { description: Not an ADMIN or SUPERADMIN }
+ */
+router.get(
+  '/teams',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  getTeams
+);
+
+/**
+ * @openapi
+ * /api/admin/team/export:
+ *   get:
+ *     tags: [Admin Team]
+ *     summary: Export team members as CSV (ADMIN or SUPERADMIN)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: teamId
+ *         in: query
+ *         schema: { type: string }
+ *       - name: active
+ *         in: query
+ *         schema: { type: string, enum: [true, false, all] }
+ *     responses:
+ *       200: { description: CSV file }
+ *       401: { description: Missing or invalid token }
+ *       403: { description: Not an ADMIN or SUPERADMIN }
+ */
+router.get(
+  '/team/export',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  exportTeamMembers
+);
+
+/**
+ * @openapi
+ * /api/admin/team:
+ *   get:
+ *     tags: [Admin Team]
+ *     summary: List team members (TEAM_LEADER gets own team only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: teamId
+ *         in: query
+ *         schema: { type: string }
+ *       - name: search
+ *         in: query
+ *         schema: { type: string }
+ *       - name: active
+ *         in: query
+ *         schema: { type: string, enum: [true, false, all] }
+ *     responses:
+ *       200: { description: Team, count and member list (all teams if admin sends no teamId) }
+ *       401: { description: Missing or invalid token }
+ *       403: { description: Lead asked for another team, or no team assigned }
+ *       404: { description: Team not found }
+ */
+router.get(
+  '/team',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN, Role.TEAM_LEADER),
+  listTeamMembers
+);
+
+/**
+ * @openapi
+ * /api/admin/team:
+ *   post:
+ *     tags: [Admin Team]
+ *     summary: Add a team member (TEAM_LEADER adds to own team only)
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Existing member updated (same email and team) }
+ *       201: { description: Member added. emailSent tells if the welcome email went out; warning is set if it failed }
+ *       400: { description: Invalid field, or teamId missing for admins }
+ *       401: { description: Missing or invalid token }
+ *       403: { description: Lead asked for another team, or no team assigned }
+ */
+router.post(
+  '/team',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN, Role.TEAM_LEADER),
+  addTeamMember
+);
+
+/**
+ * @openapi
+ * /api/admin/team/{id}:
+ *   patch:
+ *     tags: [Admin Team]
+ *     summary: Edit a team member (TEAM_LEADER own team only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Member updated }
+ *       400: { description: Invalid field or no fields to update }
+ *       401: { description: Missing or invalid token }
+ *       403: { description: Lead asked for another team, or no team assigned }
+ *       404: { description: Member not found }
+ *       409: { description: Another member in this team uses this email }
+ */
+router.patch(
+  '/team/:id',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN, Role.TEAM_LEADER),
+  updateTeamMember
+);
+
+/**
+ * @openapi
+ * /api/admin/team/{id}:
+ *   delete:
+ *     tags: [Admin Team]
+ *     summary: Soft delete a team member (ADMIN or SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Member set to inactive (row kept) }
+ *       400: { description: Member is already inactive }
+ *       401: { description: Missing or invalid token }
+ *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       404: { description: Member not found }
+ */
+router.delete(
+  '/team/:id',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  deleteTeamMember
 );
 
 /**

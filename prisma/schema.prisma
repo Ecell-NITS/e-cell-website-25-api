@@ -1,5 +1,3 @@
-
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -27,15 +25,46 @@ model User {
   github     String?
   instagram  String?
   facebook   String?
-
+  department   String?
+  year         String?
+  teamId       String?  @db.ObjectId
+  ledTeam      Team?    @relation(fields: [teamId], references: [id])
 
   refreshTokens        RefreshToken[]
+
   applications         RecruitmentApplication[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("users")
+}
+
+enum WebinarStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  ENDED
+}
+
+model Webinar {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String?
+  date        DateTime
+  time        String?
+  venue       String?
+  speaker     String?
+  link        String?
+  tags        String[]      @default([])
+  coverImage  String?
+  registered  Int           @default(0)
+  status      WebinarStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([date])
+  @@map("webinars")
 }
 
 model RefreshToken {
@@ -113,6 +142,7 @@ enum Role {
   CLIENT
   ADMIN
   SUPERADMIN
+  TEAM_LEADER
 }
 
 model PublicBlog {
@@ -372,4 +402,91 @@ model RecruitmentApplication {
   @@unique([email, type])
   @@index([status])
   @@map("recruitment_applications")
+}
+
+// ─── Teams ───────────────────────────────────────────────────────
+model Team {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  name        String       @unique
+  slug        String       @unique
+  description String?
+  isActive    Boolean      @default(true)
+  members     TeamMember[]
+  leaders     User[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("teams")
+}
+
+model TeamMember {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  name       String
+  email      String
+  phone      String?
+  scholarId  String?
+  teamId     String   @db.ObjectId
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  position   String?
+  year       String?
+  department String?
+  isActive   Boolean  @default(true)
+  addedBy    String?  @db.ObjectId
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([email, teamId])
+  @@index([teamId])
+  @@map("team_members")
+}
+
+// ─── Feedback ────────────────────────────────────────────────────
+model Feedback {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  name         String?
+  email        String?
+  role         String?
+  rating       Int
+  message      String
+  page         String?
+  status       String   @default("NEW")
+  aiSummary    String?
+  aiSentiment  String?
+  aiTopics     String[] @default([])
+  aiActions    String[] @default([])
+  aiModel      String?
+  aiAnalyzedAt DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("feedback")
+}
+
+// ─── Email campaigns ─────────────────────────────────────────────
+model EmailCampaign {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  subject     String
+  html        String
+  segment     Json
+  status      String    @default("DRAFT")
+  total       Int       @default(0)
+  sentCount   Int       @default(0)
+  failedCount Int       @default(0)
+  createdBy   String?   @db.ObjectId
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@map("email_campaigns")
+}
+
+model EmailLog {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  campaignId String   @db.ObjectId
+  email      String
+  status     String
+  error      String?
+  createdAt  DateTime @default(now())
+
+  @@index([campaignId])
+  @@map("email_logs")
 }

@@ -1,5 +1,6 @@
 import app from './app';
 import { env } from './config/env';
+import { startResourceScheduler } from './jobs/resourceScheduler';
 
 const PORT = env.PORT;
 
@@ -24,4 +25,5 @@ function startKeepAlive() {
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
   startKeepAlive();
+  startResourceScheduler();
 });

@@ -1,5 +1,6 @@
 import express from 'express';
 import blogRoutes from './routes/blog.routes';
+import resourceRoutes from './routes/resource.routes';
 import commentRoutes from './routes/comment.routes';
 
 import helmet from 'helmet';
@@ -62,6 +63,7 @@ app.use('/api/query', queryRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/blog', blogRoutes);
+app.use('/api/resource', resourceRoutes);
 app.use('/api/comment', commentRoutes);
 
 // Events

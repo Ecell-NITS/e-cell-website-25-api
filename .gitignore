@@ -15,10 +15,18 @@ coverage/
 
 # Environment files
 .env
-.env.local
-.env.development
-.env.production
-.env.test
+.env.*
+!.env.example
+atlas-credentials.env
+*credentials*.env
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*credentials*
 
 # Prisma
 prisma/dev.db

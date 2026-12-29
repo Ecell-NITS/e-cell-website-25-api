@@ -39,7 +39,9 @@ const cache = new Map<string, { expires: number; data: unknown }>();
 
 const csvEscape = (value: unknown): string => {
   if (value === null || value === undefined) return '';
-  const text = String(value);
+  const raw = String(value);
+  // Block spreadsheet formula prefixes.
+  const text = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }

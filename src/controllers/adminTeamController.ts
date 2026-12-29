@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../prisma/client';
-import { normaliseDepartment } from '../services/departments';
 import { sendEmail } from '../utils/email';
 import {
   getTeamWelcomeEmailHtml,
@@ -32,11 +31,11 @@ const memberSelect = {
   updatedAt: true,
 } satisfies Prisma.TeamMemberSelect;
 
-/** Empty text clears an optional column. Other text is normalised. */
+/** Empty text clears the column. The validator already checked the code. */
 const departmentValue = (value: string | undefined) => {
   if (value === undefined) return undefined;
-  const text = value.trim();
-  return text === '' ? null : normaliseDepartment(text);
+  const text = value.trim().toUpperCase();
+  return text === '' ? null : text;
 };
 
 /** Empty optional text is saved as null. */
@@ -313,7 +312,9 @@ export const exportTeamMembers = async (req: Request, res: Response) => {
     });
 
     const csvCell = (value: unknown) => {
-      const text = value === null || value === undefined ? '' : String(value);
+      const raw = value === null || value === undefined ? '' : String(value);
+      // Block spreadsheet formula prefixes.
+      const text = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
       return `"${text.replace(/"/g, '""')}"`;
     };
 
@@ -491,6 +492,17 @@ export const updateTeamMember = async (req: Request, res: Response) => {
     return res.status(400).json({
       status: 'error',
       message: field ? `${field}: ${issue.message}` : issue.message,
+    });
+  }
+
+  // Team leads cannot change a member's active status.
+  if (
+    req.user?.role === Role.TEAM_LEADER &&
+    parsed.data.isActive !== undefined
+  ) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Only an admin can change member status',
     });
   }
 

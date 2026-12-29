@@ -1,6 +1,20 @@
 import { z } from 'zod';
+import { isDepartment } from '../services/departments';
 
 const stringList = z.array(z.string().trim().max(200)).max(100).optional();
+
+const departmentList = z
+  .array(
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine(value => isDepartment(value), {
+        message: 'Department must be from the list',
+      })
+  )
+  .max(100)
+  .optional();
 
 /**
  * Body for POST /api/admin/email/preview.
@@ -14,7 +28,7 @@ export const audienceSegmentSchema = z.strictObject({
   recruitmentStatus: z.string().trim().max(50).optional(),
   techDomain: z.string().trim().max(50).optional(),
   teams: stringList,
-  departments: stringList,
+  departments: departmentList,
   event: z.string().trim().max(50).optional(),
   search: z.string().trim().max(200).optional(),
 });

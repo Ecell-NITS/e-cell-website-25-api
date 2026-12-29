@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isDepartment } from '../services/departments';
 
 const nameField = z
   .string()
@@ -15,7 +16,13 @@ const emailField = z
 
 const phoneField = z.string().trim().max(20, 'Phone is too long');
 const scholarIdField = z.string().trim().max(50, 'Scholar ID is too long');
-const departmentField = z.string().trim().max(100, 'Department is too long');
+const departmentField = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine(value => value === '' || isDepartment(value), {
+    message: 'Department must be from the list',
+  });
 const yearField = z.string().trim().max(30, 'Year is too long');
 const positionField = z.string().trim().max(50, 'Position is too long');
 

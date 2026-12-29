@@ -68,6 +68,27 @@ This is the core backend API for the **Entrepreneurship Cell, NIT Silchar** webs
 - JSON body size limit (10KB)
 - httpOnly / Secure / SameSite cookies
 
+### 🛠️ Admin Panel & Analytics
+- Admin dashboard analytics: `GET /api/admin/analytics`
+- Admin analytics CSV export: `GET /api/admin/analytics/export?type=users|applications|team`
+- Admin team management routes: `GET/POST/PATCH/DELETE /api/admin/team*` and `GET /api/admin/teams`
+- Admin blog management routes registered under `/api/admin/blogs/*`
+- Admin email campaigns registered under `/api/admin/email/*` (audiences, preview, test, send, campaigns, retry, cancel)
+- Webinar management routes registered under `/api/webinars/*`
+- Department allow-list validation for team members and email audiences
+- CSV exports escape formula-injection characters (`=`, `+`, `-`, `@`, tab, CR)
+- New webinars default to `DRAFT`
+- Team member status lock: only ADMIN/SUPERADMIN can change `isActive`
+- Role-based access control — `CLIENT`, `ADMIN`, `SUPERADMIN`
+
+### 🗄️ Local Development Database
+- `pnpm db:start` starts a local MongoDB in Docker
+- Data is stored in `.local-mongo/` (gitignored)
+- `pnpm db:push` pushes the Prisma schema to the local DB
+- `pnpm seed:teams` seeds team data
+- The old Atlas URL is saved in `.env.atlas.bak`; `.env` points to the local DB
+- The demo seed script was removed
+
 ---
 
 ## 🏗️ Tech Stack
@@ -244,7 +265,34 @@ The API will be available at `http://localhost:4000`.
 | `PATCH` | `/:id/read` | Mark as read (Admin) |
 | `DELETE` | `/:id` | Delete query (Admin) |
 
+### Admin Analytics & Email (`/api/admin`)
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/analytics` | 👑 | Dashboard analytics data |
+| `GET` | `/analytics/export` | 👑 | Export users, applications or team CSV |
+| `GET` | `/email/audiences` | 👑 | Audience counts by source, role, domain and department |
+| `POST` | `/email/preview` | 👑 | Preview audience count and sample recipients |
+| `POST` | `/email/test` | 👑 | Send one test email |
+| `POST` | `/email/send` | 👑 | Create and start an email campaign |
+| `GET` | `/email/campaigns` | 👑 | List campaigns |
+| `GET` | `/email/campaigns/:id` | 👑 | Campaign detail |
+| `POST` | `/email/campaigns/:id/retry` | 👑 | Retry failed recipients |
+| `POST` | `/email/campaigns/:id/cancel` | 👑 | Cancel a sending campaign |
+
 > **Legend:** ❌ Public · 🔒 Requires JWT · 🍪 Requires refresh token cookie · 👑 Admin/Superadmin only
+
+---
+
+## 🆕 Recent Upgrades
+
+- Admin analytics, email campaigns, team, blog, and webinar routes are now fully registered in `app.ts`.
+- Local MongoDB development setup added (`pnpm db:start`, `pnpm db:push`, `pnpm seed:teams`).
+- Demo seed script removed; data stored in gitignored `.local-mongo/`.
+- CSV exports now escape formula-injection characters.
+- New webinars default to `DRAFT`.
+- Team member `isActive` status changes restricted to ADMIN/SUPERADMIN.
+- Department field removed from signup UI; backend derives department from college email.
+- README updated with contributor Paakshik Badjatya.
 
 ---
 
@@ -280,6 +328,7 @@ The API will be available at `http://localhost:4000`.
 | Madhurjya Kaushik | Junior Web Developer | [GitHub](https://github.com/xanthate8) | [LinkedIn](https://www.linkedin.com/in/madhurjya-kaushik-752a53323) |
 | Nabonit Paul | Junior Web Developer | [GitHub](https://github.com/studen-bot) | [LinkedIn](https://www.linkedin.com/in/nabonit-paul-869050320) |
 | Swarup Das | Junior Web Developer | [GitHub](https://github.com/swarup081) | [LinkedIn](https://www.linkedin.com/in/swarup81/) |
+| Paakshik Badjatya | Junior Web Developer | [GitHub](http://github.com/paakshik/) | [LinkedIn](https://www.linkedin.com/in/paakshik-badjatya-8078a5381/) |
 
 ---
 

@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import { getUsers, updateUserRole } from '../controllers/adminController';
+import {
+  getAnalytics,
+  exportAnalytics,
+} from '../controllers/adminAnalyticsController';
 import { verifyToken } from '../middlewares/verifyToken';
 import { requireRole } from '../middlewares/requireRole';
 
@@ -69,6 +73,20 @@ router.put(
   verifyToken,
   requireRole(Role.SUPERADMIN),
   (req, res) => updateUserRole(req, res, Role.CLIENT)
+);
+
+router.get(
+  '/analytics',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  getAnalytics
+);
+
+router.get(
+  '/analytics/export',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  exportAnalytics
 );
 
 export default router;

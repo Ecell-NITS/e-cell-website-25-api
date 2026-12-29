@@ -27,7 +27,7 @@ import {
   testEmailSchema,
 } from '../validators/emailCampaign.validator';
 
-const ROLES = ['CLIENT', 'ADMIN', 'SUPERADMIN', 'TEAM_LEADER'] as const;
+const ROLES = ['CLIENT', 'ADMIN', 'SUPERADMIN'] as const;
 
 const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
 

@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma/client';
 import { sendEmail } from '../utils/email';
 import {
@@ -52,9 +52,7 @@ type ScopeResult =
 /**
  * Work out which team the caller may touch.
  *
- * - TEAM_LEADER: teamId is read from the database (never from the token or
- *   the request). A different teamId in the request gives 403.
- * - ADMIN / SUPERADMIN: teamId comes from the request. If it is empty:
+ * ADMIN / SUPERADMIN: teamId comes from the request. If it is empty:
  *   with allowAll the scope is null (all teams), else 400.
  */
 const resolveTeamScope = async (
@@ -69,27 +67,6 @@ const resolveTeamScope = async (
 
   const requested =
     typeof requestedTeamId === 'string' ? requestedTeamId.trim() : '';
-
-  if (user.role === Role.TEAM_LEADER) {
-    if (!OBJECT_ID.test(user.id)) {
-      return { ok: false, status: 403, message: 'No team assigned' };
-    }
-    const row = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { teamId: true },
-    });
-    if (!row?.teamId) {
-      return { ok: false, status: 403, message: 'No team assigned' };
-    }
-    if (requested !== '' && requested !== row.teamId) {
-      return {
-        ok: false,
-        status: 403,
-        message: 'You can only access your own team',
-      };
-    }
-    return { ok: true, teamId: row.teamId };
-  }
 
   // ADMIN or SUPERADMIN
   if (requested !== '') {
@@ -134,23 +111,6 @@ const resolveMemberScope = async (req: Request, memberId: string) => {
     return { ok: false as const, status: 401, message: 'Unauthorized' };
   }
 
-  if (user.role === Role.TEAM_LEADER) {
-    const row = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { teamId: true },
-    });
-    if (!row?.teamId) {
-      return { ok: false as const, status: 403, message: 'No team assigned' };
-    }
-    if (member.teamId !== row.teamId) {
-      return {
-        ok: false as const,
-        status: 403,
-        message: 'You can only change members of your own team',
-      };
-    }
-  }
-
   return { ok: true as const, member };
 };
 
@@ -187,7 +147,7 @@ export const getTeams = async (_req: Request, res: Response) => {
 };
 
 /**
- * LIST TEAM MEMBERS (ADMIN, SUPERADMIN or TEAM_LEADER for own team)
+ * LIST TEAM MEMBERS(ADMIN or SUPERADMIN)
  * Query: teamId (admins only), search (name or email), active=true|false|all
  */
 export const listTeamMembers = async (req: Request, res: Response) => {
@@ -365,7 +325,7 @@ export const exportTeamMembers = async (req: Request, res: Response) => {
 };
 
 /**
- * ADD TEAM MEMBER (ADMIN, SUPERADMIN or TEAM_LEADER for own team)
+ * ADD TEAM MEMBER(ADMIN or SUPERADMIN)
  * Same (email, teamId) again updates the existing row and returns 200.
  * A new row returns 201.
  */
@@ -479,7 +439,7 @@ export const addTeamMember = async (req: Request, res: Response) => {
 };
 
 /**
- * EDIT TEAM MEMBER (ADMIN, SUPERADMIN or TEAM_LEADER for own team)
+ * EDIT TEAM MEMBER(ADMIN or SUPERADMIN)
  * A member stays in their team. Only the sent fields change.
  */
 export const updateTeamMember = async (req: Request, res: Response) => {
@@ -492,17 +452,6 @@ export const updateTeamMember = async (req: Request, res: Response) => {
     return res.status(400).json({
       status: 'error',
       message: field ? `${field}: ${issue.message}` : issue.message,
-    });
-  }
-
-  // Team leads cannot change a member's active status.
-  if (
-    req.user?.role === Role.TEAM_LEADER &&
-    parsed.data.isActive !== undefined
-  ) {
-    return res.status(403).json({
-      status: 'error',
-      message: 'Only an admin can change member status',
     });
   }
 

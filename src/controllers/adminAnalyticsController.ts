@@ -101,7 +101,7 @@ export const getAnalytics = async (req: Request, res: Response) => {
       roleMap.set(d, 0);
     }
     // roles zero-fill with actual roles
-    for (const r of ['CLIENT', 'ADMIN', 'SUPERADMIN', 'TEAM_LEADER']) {
+    for (const r of ['CLIENT', 'ADMIN', 'SUPERADMIN']) {
       roleMap.set(r, 0);
     }
     for (const u of users) {
@@ -115,9 +115,7 @@ export const getAnalytics = async (req: Request, res: Response) => {
       .map(([domain, count]) => ({ domain, count }))
       .sort((a, b) => b.count - a.count);
     const usersByRole = [...roleMap.entries()]
-      .filter(([role]) =>
-        ['CLIENT', 'ADMIN', 'SUPERADMIN', 'TEAM_LEADER'].includes(role)
-      )
+      .filter(([role]) => ['CLIENT', 'ADMIN', 'SUPERADMIN'].includes(role))
       .map(([role, count]) => ({ role, count }));
     const usersByDepartment = [...userDeptMap.entries()].map(
       ([department, count]) => ({

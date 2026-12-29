@@ -29,7 +29,8 @@ model User {
   facebook   String?
   department   String?
   year         String?
-  teamId       String?
+  teamId       String?   @unique @db.ObjectId
+  ledTeam      Team?     @relation("TeamLead", fields: [teamId], references: [id])
 
   refreshTokens        RefreshToken[]
 
@@ -375,4 +376,122 @@ model RecruitmentApplication {
   @@unique([email, type])
   @@index([status])
   @@map("recruitment_applications")
+}
+
+model Team {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  lead        User?    @relation("TeamLead")
+  members     TeamMember[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("teams")
+}
+
+model TeamMember {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String
+  phone     String?
+  scholarId String?
+  teamId    String   @db.ObjectId
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  position  String?
+  year      String?
+  department String?
+  isActive  Boolean  @default(true)
+  addedBy   String?  @db.ObjectId
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([email, teamId])
+  @@map("team_members")
+}
+
+model Webinar {
+  id          String         @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String?
+  date        DateTime
+  time        String?
+  venue       String?
+  speaker     String?
+  link        String?
+  tags        String[]       @default([])
+  coverImage  String?
+  registered  Int            @default(0)
+  status      WebinarStatus  @default(DRAFT)
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@map("webinars")
+}
+
+enum WebinarStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  ENDED
+}
+
+model EmailCampaign {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  subject     String
+  html        String
+  segment     Json
+  status      String   @default("DRAFT")
+  total       Int      @default(0)
+  sentCount   Int      @default(0)
+  failedCount Int      @default(0)
+  createdBy   String?
+  finishedAt  DateTime?
+
+  logs        EmailLog[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("email_campaigns")
+}
+
+model EmailLog {
+  id         String        @id @default(auto()) @map("_id") @db.ObjectId
+  campaignId String        @db.ObjectId
+  campaign   EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  email      String
+  status     String
+  error      String?
+
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@map("email_logs")
+}
+
+model Feedback {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  name         String?
+  email        String?
+  role         String?
+  rating       Int
+  message      String?
+  status       String?
+  aiSummary    String?
+  aiSentiment  String?
+  aiTopics     String[] @default([])
+  aiActions    String[] @default([])
+  aiModel      String?
+  aiAnalyzedAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("feedback")
 }

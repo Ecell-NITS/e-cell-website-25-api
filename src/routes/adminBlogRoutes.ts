@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Role } from '@prisma/client';
 import { verifyToken } from '../middlewares/verifyToken';
 import { requireRole } from '../middlewares/requireRole';
+import { writeLimiter } from '../middlewares/rateLimiter';
 import {
   listBlogs,
   createBlog,
@@ -23,12 +24,7 @@ const router = Router();
  *       200: { description: List of blogs }
  *       403: { description: Wrong role }
  */
-router.get(
-  '/',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  listBlogs
-);
+router.get('/', verifyToken, requireRole(Role.SUPERADMIN), listBlogs);
 
 /**
  * @openapi
@@ -45,7 +41,8 @@ router.get(
 router.post(
   '/',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  writeLimiter,
   createBlog
 );
 
@@ -64,7 +61,8 @@ router.post(
 router.put(
   '/:id',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  writeLimiter,
   updateBlog
 );
 
@@ -82,7 +80,8 @@ router.put(
 router.patch(
   '/:id/publish',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  writeLimiter,
   publishBlog
 );
 
@@ -100,7 +99,8 @@ router.patch(
 router.delete(
   '/:id',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  writeLimiter,
   deleteBlog
 );
 

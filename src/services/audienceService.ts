@@ -339,7 +339,9 @@ export const resolveAudience = async (
   const emailDomains = uniqueLower(listOf(segment.emailDomains)).map(d =>
     d.replace(/^@/, '')
   );
-  const teams = uniqueLower(listOf(segment.teams));
+  const teams = uniqueLower(
+    listOf(segment.teams).map(t => t.trim().replace(/\s+/g, ' '))
+  );
   const departments = listOf(segment.departments).map(d =>
     normaliseDepartment(d)
   );
@@ -381,6 +383,13 @@ export const resolveAudience = async (
     });
     for (const user of users) {
       if (roles.length > 0 && !roles.includes(user.role)) continue;
+      if (teams.length > 0) {
+        const ledTeam = (user.ledTeam?.name ?? '')
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, ' ');
+        if (!ledTeam || !teams.includes(ledTeam)) continue;
+      }
       if (!acceptEmail(user.email)) continue;
       addRecipient(
         entries,
@@ -425,7 +434,9 @@ export const resolveAudience = async (
       if (recruitmentStatus && app.status !== recruitmentStatus) continue;
       if (techDomain && app.techDomain !== techDomain) continue;
       if (teams.length > 0) {
-        const appTeams = app.teamSelection.map(t => t.toLowerCase());
+        const appTeams = app.teamSelection.map(t =>
+          t.trim().toLowerCase().replace(/\s+/g, ' ')
+        );
         if (!appTeams.some(t => teams.includes(t))) continue;
       }
       if (!acceptEmail(app.email)) continue;
@@ -451,6 +462,7 @@ export const resolveAudience = async (
   // 5. Team members.
   if (wants('team')) {
     const members = await prisma.teamMember.findMany({
+      where: { isActive: true },
       select: {
         email: true,
         name: true,
@@ -460,7 +472,10 @@ export const resolveAudience = async (
     });
     for (const member of members) {
       if (teams.length > 0) {
-        const teamName = member.team.name.toLowerCase();
+        const teamName = member.team.name
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, ' ');
         if (!teams.includes(teamName)) continue;
       }
       if (!acceptEmail(member.email)) continue;

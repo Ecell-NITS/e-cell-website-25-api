@@ -20,9 +20,12 @@ const departmentField = z
   .string()
   .trim()
   .toUpperCase()
-  .refine(value => value === '' || isDepartment(value), {
-    message: 'Department must be from the list',
-  });
+  .refine(
+    value => value === '' || (isDepartment(value) && value !== 'UNKNOWN'),
+    {
+      message: 'Department must be from the list',
+    }
+  );
 const yearField = z.string().trim().max(30, 'Year is too long');
 const positionField = z.string().trim().max(50, 'Position is too long');
 

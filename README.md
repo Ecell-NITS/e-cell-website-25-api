@@ -81,14 +81,6 @@ This is the core backend API for the **Entrepreneurship Cell, NIT Silchar** webs
 - Team member status lock: only ADMIN/SUPERADMIN can change `isActive`
 - Role-based access control — `CLIENT`, `ADMIN`, `SUPERADMIN`
 
-### 🗄️ Local Development Database
-- `pnpm db:start` starts a local MongoDB in Docker
-- Data is stored in `.local-mongo/` (gitignored)
-- `pnpm db:push` pushes the Prisma schema to the local DB
-- `pnpm seed:teams` seeds team data
-- The old Atlas URL is saved in `.env.atlas.bak`; `.env` points to the local DB
-- The demo seed script was removed
-
 ---
 
 ## 🏗️ Tech Stack
@@ -283,19 +275,6 @@ The API will be available at `http://localhost:4000`.
 
 ---
 
-## 🆕 Recent Upgrades
-
-- Admin analytics, email campaigns, team, blog, and webinar routes are now fully registered in `app.ts`.
-- Local MongoDB development setup added (`pnpm db:start`, `pnpm db:push`, `pnpm seed:teams`).
-- Demo seed script removed; data stored in gitignored `.local-mongo/`.
-- CSV exports now escape formula-injection characters.
-- New webinars default to `DRAFT`.
-- Team member `isActive` status changes restricted to ADMIN/SUPERADMIN.
-- Department field removed from signup UI; backend derives department from college email.
-- README updated with contributor Paakshik Badjatya.
-
----
-
 ## 🔗 Related Repositories
 
 | Repository | Description |
@@ -341,3 +320,15 @@ This project is licensed under the **ISC License**.
 <p align="center">
   Made with ❤️ by <a href="https://ecellnits.org">E-Cell NIT Silchar</a>
 </p>
+
+---
+
+## Production deployment notes
+
+- **Environment variables**: the server validates required env vars at startup and fails fast. `DATABASE_URL` and `JWT_SECRET` are always required. In production, `CLIENT_URL`, `BREVO_API_KEY`, `BREVO_EMAIL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are also required. See `.env.example`. Never commit `.env` or backup files.
+- **Secrets**: `.env`, `.env.*` (except `.env.example`) and `*.bak` files are gitignored. Check with `git ls-files | grep -i env` before pushing.
+- **Health check**: `GET /health` pings MongoDB and returns `503` when the database is unreachable. Use it as the platform health check.
+- **Swagger**: `/api-docs` and `/api-docs.json` are only mounted when `NODE_ENV` is not `production`.
+- **Rate limits**: a global limiter covers all API routes; stricter limits apply to auth, uploads, bulk email and admin writes.
+- **Database schema**: the datasource is MongoDB, which Prisma does not support with `prisma migrate`. CI runs `prisma generate`; apply schema changes deliberately. `prisma db push` changes the live database, so never run it automatically in production.
+- **CI**: `.github/workflows/ci.yml` runs install, `prisma generate`, typecheck, lint and build.

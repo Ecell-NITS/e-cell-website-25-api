@@ -3,6 +3,7 @@ import { AppError } from '../utils/AppError';
 import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 
+import { logger } from '../utils/logger';
 export const errorHandler = (
   err: Error,
   req: Request,
@@ -39,9 +40,9 @@ export const errorHandler = (
   if (err instanceof AppError && err.isOperational) {
     // Operational errors (bad input, auth failures, etc.) — no need to log
   } else if (process.env.NODE_ENV === 'development') {
-    console.error('💥 Error:', err);
+    logger.error('💥 Error:', err);
   } else {
-    console.error('💥 Unexpected Error:', {
+    logger.error('💥 Unexpected Error:', {
       message: err.message,
       stack: err.stack,
       timestamp: new Date().toISOString(),

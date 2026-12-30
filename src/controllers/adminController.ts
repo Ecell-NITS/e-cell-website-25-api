@@ -3,6 +3,8 @@ import { prisma } from '../prisma/client';
 import { Role } from '@prisma/client';
 import { normaliseDepartment } from '../services/departments';
 
+import { logger } from '../utils/logger';
+import { isObjectId } from '../utils/params';
 /**
  * GET ALL USERS (Admin / Superadmin)
  */
@@ -28,7 +30,7 @@ export const getUsers = async (_req: Request, res: Response) => {
       data: users,
     });
   } catch (error) {
-    console.error('GET USERS ERROR:', error);
+    logger.error('GET USERS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to fetch users',
@@ -47,10 +49,10 @@ export const updateUserDepartment = async (req: Request, res: Response) => {
   const userId = req.params.userId as string;
   const raw = (req.body as { department?: unknown }).department;
 
-  if (!userId) {
+  if (!isObjectId(userId)) {
     return res.status(400).json({
       status: 'error',
-      message: 'User ID is required',
+      message: 'Invalid user ID',
     });
   }
 
@@ -96,7 +98,7 @@ export const updateUserDepartment = async (req: Request, res: Response) => {
       data: updated,
     });
   } catch (error) {
-    console.error('UPDATE DEPARTMENT ERROR:', error);
+    logger.error('UPDATE DEPARTMENT ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to update user department',
@@ -111,10 +113,10 @@ export const updateUserRole = async (
 ) => {
   const userId = req.params.userId as string;
 
-  if (!userId) {
+  if (!isObjectId(userId)) {
     return res.status(400).json({
       status: 'error',
-      message: 'User ID is required',
+      message: 'Invalid user ID',
     });
   }
 
@@ -164,7 +166,7 @@ export const updateUserRole = async (
       message: `User role updated to ${role}`,
     });
   } catch (error) {
-    console.error('UPDATE ROLE ERROR:', error);
+    logger.error('UPDATE ROLE ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to update user role',

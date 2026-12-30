@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 
+import { logger } from '../utils/logger';
 export const getDashboard = async (req: Request, res: Response) => {
   try {
     // Auth check (fast fail)
@@ -32,7 +33,7 @@ export const getDashboard = async (req: Request, res: Response) => {
 
     return res.status(200).json(user);
   } catch (error) {
-    console.error('DASHBOARD ERROR:', error);
+    logger.error('DASHBOARD ERROR:', error);
 
     res.status(500).json({
       error: 'Failed to fetch dashboard',

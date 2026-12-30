@@ -3,6 +3,8 @@ import { updateProfileSchema } from '../../validators/auth.validator';
 import { AppError } from '../../utils/AppError';
 import prisma from '../../utils/prisma';
 import { normaliseDepartment } from '../../services/departments';
+import { isObjectId } from '../../utils/params';
+import { clearRefreshCookie } from '../../utils/cookies';
 
 /* =======================
    GET CURRENT USER
@@ -60,7 +62,7 @@ export const getPublicProfile = async (
   try {
     const { id } = req.params;
 
-    if (!id || Array.isArray(id)) {
+    if (!isObjectId(id)) {
       throw new AppError('Invalid user id', 400);
     }
 
@@ -104,11 +106,24 @@ export const updateProfile = async (
 
     const data = updateProfileSchema.parse(req.body);
 
-    // Only allow ADMIN or SUPERADMIN to update role
+    // Only a SUPERADMIN may change roles, and never demote the last SUPERADMIN.
     if (data.role) {
-      const requesterRole = req.user.role;
-      if (requesterRole !== 'ADMIN' && requesterRole !== 'SUPERADMIN') {
-        throw new AppError('Only admins can update the position/role', 403);
+      if (req.user.role !== 'SUPERADMIN') {
+        throw new AppError(
+          'Only a superadmin can update the position/role',
+          403
+        );
+      }
+      if (!['CLIENT', 'ADMIN', 'SUPERADMIN'].includes(data.role)) {
+        throw new AppError('Invalid role', 400);
+      }
+      if (data.role !== 'SUPERADMIN') {
+        const superAdminCount = await prisma.user.count({
+          where: { role: 'SUPERADMIN' },
+        });
+        if (superAdminCount <= 1) {
+          throw new AppError('Cannot demote the last SUPERADMIN', 403);
+        }
       }
     }
 
@@ -175,9 +190,25 @@ export const deleteAccount = async (
       throw new AppError('Not authenticated', 401);
     }
 
+    // Never allow the last SUPERADMIN to delete their own account.
+    if (req.user.role === 'SUPERADMIN') {
+      const superAdminCount = await prisma.user.count({
+        where: { role: 'SUPERADMIN' },
+      });
+      if (superAdminCount <= 1) {
+        throw new AppError(
+          'You cannot delete the last SUPERADMIN account',
+          400
+        );
+      }
+    }
+
+    // Remove sessions before deleting the account.
+    await prisma.refreshToken.deleteMany({ where: { userId: req.user.id } });
     await prisma.user.delete({
       where: { id: req.user.id },
     });
+    clearRefreshCookie(res);
 
     res.status(200).json({
       status: 'success',

@@ -1,6 +1,7 @@
 import { BrevoClient } from '@getbrevo/brevo';
 import { env } from '../config/env';
 
+import { logger } from './logger';
 // Initialize Brevo client
 const brevo = new BrevoClient({ apiKey: env.BREVO_API_KEY });
 
@@ -21,6 +22,6 @@ export const sendEmail = async (options: EmailOptions) => {
   });
 
   if (env.NODE_ENV === 'development') {
-    console.log(`📧 Email sent to ${options.email}`, response.messageId);
+    logger.info(`📧 Email sent to ${options.email}`, response.messageId);
   }
 };

@@ -23,12 +23,7 @@ const router = Router();
  *       200: { description: List of webinars }
  *       403: { description: Wrong role }
  */
-router.get(
-  '/',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  listWebinars
-);
+router.get('/', verifyToken, requireRole(Role.SUPERADMIN), listWebinars);
 
 /**
  * @openapi
@@ -42,12 +37,7 @@ router.get(
  *       400: { description: Invalid data }
  *       403: { description: Wrong role }
  */
-router.post(
-  '/',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  createWebinar
-);
+router.post('/', verifyToken, requireRole(Role.SUPERADMIN), createWebinar);
 
 /**
  * @openapi
@@ -61,12 +51,7 @@ router.post(
  *       400: { description: Invalid data }
  *       404: { description: Webinar not found }
  */
-router.put(
-  '/:id',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  updateWebinar
-);
+router.put('/:id', verifyToken, requireRole(Role.SUPERADMIN), updateWebinar);
 
 /**
  * @openapi
@@ -82,7 +67,7 @@ router.put(
 router.patch(
   '/:id/close',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   closeWebinar
 );
 
@@ -97,11 +82,6 @@ router.patch(
  *       200: { description: Webinar deleted }
  *       404: { description: Webinar not found }
  */
-router.delete(
-  '/:id',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  deleteWebinar
-);
+router.delete('/:id', verifyToken, requireRole(Role.SUPERADMIN), deleteWebinar);
 
 export default router;

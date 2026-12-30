@@ -6,11 +6,8 @@ import {
   webinarUpdateSchema,
 } from '../validators/webinar.validator';
 
-const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
-
-function isObjectId(id: string) {
-  return OBJECT_ID.test(id);
-}
+import { logger } from '../utils/logger';
+import { isObjectId } from '../utils/params';
 
 function errorMessage(error: unknown, fallback: string) {
   if (
@@ -33,7 +30,7 @@ export const listWebinars = async (_req: Request, res: Response) => {
 
     return res.status(200).json({ status: 'success', data: webinars });
   } catch (error) {
-    console.error('LIST WEBINARS ERROR:', error);
+    logger.error('LIST WEBINARS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to fetch webinars',
@@ -68,13 +65,13 @@ export const createWebinar = async (req: Request, res: Response) => {
         tags: data.tags ?? [],
         coverImage: data.coverImage ?? null,
         registered: data.registered ?? 0,
-        status: (data.status ?? WebinarStatus.OPEN) as WebinarStatus,
+        status: (data.status ?? WebinarStatus.DRAFT) as WebinarStatus,
       },
     });
 
     return res.status(201).json({ status: 'success', data: webinar });
   } catch (error) {
-    console.error('CREATE WEBINAR ERROR:', error);
+    logger.error('CREATE WEBINAR ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to create webinar',
@@ -125,7 +122,7 @@ export const updateWebinar = async (req: Request, res: Response) => {
 
     return res.status(200).json({ status: 'success', data: webinar });
   } catch (error) {
-    console.error('UPDATE WEBINAR ERROR:', error);
+    logger.error('UPDATE WEBINAR ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: errorMessage(error, 'Failed to update webinar'),
@@ -153,7 +150,7 @@ export const closeWebinar = async (req: Request, res: Response) => {
 
     return res.status(200).json({ status: 'success', data: webinar });
   } catch (error) {
-    console.error('CLOSE WEBINAR ERROR:', error);
+    logger.error('CLOSE WEBINAR ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: errorMessage(error, 'Failed to close registration'),
@@ -181,7 +178,7 @@ export const deleteWebinar = async (req: Request, res: Response) => {
       message: 'Webinar deleted',
     });
   } catch (error) {
-    console.error('DELETE WEBINAR ERROR:', error);
+    logger.error('DELETE WEBINAR ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: errorMessage(error, 'Failed to delete webinar'),

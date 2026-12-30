@@ -7,6 +7,10 @@ import {
 } from '../../controllers/events/BusinessApply';
 
 import { validate } from '../../middlewares/events/validate';
+import { emailPayloadSchema } from '../../validators/common.validator';
+import { verifyToken } from '../../middlewares/verifyToken';
+import { requireRole } from '../../middlewares/requireRole';
+import { Role } from '@prisma/client';
 import { businessHackathonSchema } from '../../validators/events/businessHackathon.validator';
 
 const router = Router();
@@ -65,7 +69,12 @@ router.post(
  *     responses:
  *       200: { description: All applications }
  */
-router.get('/all', getBusinessHackathonApplications);
+router.get(
+  '/all',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  getBusinessHackathonApplications
+);
 /**
  * @openapi
  * /api/events/businesshackathon/check:
@@ -84,7 +93,12 @@ router.get('/all', getBusinessHackathonApplications);
  *     responses:
  *       200: { description: Registration state for this email }
  */
-router.post('/check', checkBusinessHackathonApplication);
+router.post(
+  '/check',
+  verifyToken,
+  validate(emailPayloadSchema),
+  checkBusinessHackathonApplication
+);
 /**
  * @openapi
  * /api/events/businesshackathon/single:
@@ -103,6 +117,11 @@ router.post('/check', checkBusinessHackathonApplication);
  *     responses:
  *       200: { description: The application, or null }
  */
-router.post('/single', getSingleBusinessHackathonApplication);
+router.post(
+  '/single',
+  verifyToken,
+  validate(emailPayloadSchema),
+  getSingleBusinessHackathonApplication
+);
 
 export default router;

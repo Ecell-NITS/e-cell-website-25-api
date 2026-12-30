@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
 import { prisma } from '../prisma/client';
 import { DEPARTMENTS, normaliseDepartment } from '../services/departments';
+import { resolveAudience } from '../services/audienceService';
 
+import { logger } from '../utils/logger';
 const DAY = 24 * 60 * 60 * 1000;
 const IST_OFFSET = 5.5 * 60 * 60 * 1000;
 
@@ -59,7 +61,8 @@ const toCsv = (rows: Record<string, unknown>[], columns: string[]): string => {
 export const getAnalytics = async (req: Request, res: Response) => {
   const rangeParam = (req.query.range as string) || '30d';
   const days = parseRange(rangeParam);
-  const cacheKey = rangeParam;
+  // Normalise the cache key so different spellings of the same range share one entry.
+  const cacheKey = days === 7 ? '7d' : days === 90 ? '90d' : '30d';
 
   const cached = cache.get(cacheKey);
   if (cached && cached.expires > Date.now()) {
@@ -81,7 +84,7 @@ export const getAnalytics = async (req: Request, res: Response) => {
     ] = await Promise.all([
       prisma.user.count(),
       prisma.newsletter.count(),
-      prisma.teamMember.count(),
+      prisma.teamMember.count({ where: { isActive: true } }),
       prisma.query.count(),
       prisma.query.count({ where: { read: false } }),
       prisma.recruitmentApplication.count(),
@@ -124,71 +127,17 @@ export const getAnalytics = async (req: Request, res: Response) => {
       })
     );
 
-    // ── contacts (unique emails, merged department) ──
-    const [newsletters, queries, applications, teamMembers] = await Promise.all(
-      [
-        prisma.newsletter.findMany({ select: { email: true } }),
-        prisma.query.findMany({ select: { email: true } }),
-        prisma.recruitmentApplication.findMany({
-          select: { email: true, branch: true },
-        }),
-        prisma.teamMember.findMany({
-          select: { email: true, department: true },
-        }),
-      ]
-    );
-
-    const eventModels = [
-      prisma.businessHackathon,
-      prisma.treasureHunt,
-      prisma.bidWise,
-      prisma.adovation,
-      prisma.startupExpo,
-    ];
-    const eventRowsAll: { teamLeaderEmail?: string; department?: unknown }[] =
-      [];
-    for (const model of eventModels) {
-      const rows = await (model as any).findMany({
-        select: { teamLeaderEmail: true, department: true },
-      });
-      eventRowsAll.push(...(rows as any[]));
-    }
-
-    type Cand = { prio: number; dept: unknown };
-    const candidates = new Map<string, Cand[]>();
-    const addCandidate = (email: unknown, prio: number, dept: unknown) => {
-      if (typeof email !== 'string') return;
-      const key = email.trim().toLowerCase();
-      if (!key || !key.includes('@')) return;
-      if (!candidates.has(key)) candidates.set(key, []);
-      candidates.get(key)!.push({ prio, dept });
-    };
-
-    for (const u of users) addCandidate(u.email, 1, u.department);
-    for (const a of applications) addCandidate(a.email, 2, a.branch);
-    for (const tm of teamMembers) addCandidate(tm.email, 3, tm.department);
-    for (const e of eventRowsAll)
-      addCandidate(e.teamLeaderEmail, 4, e.department);
-    for (const n of newsletters) addCandidate(n.email, 99, null);
-    for (const q of queries) addCandidate(q.email, 99, null);
-
+    // ── contacts ──
+    // Use the same resolver as the email audience page, so the contact
+    // counts here always match the audience counts there.
+    const audience = await resolveAudience();
     const contactsDeptMap = new Map<string, number>();
     for (const d of DEPARTMENTS) contactsDeptMap.set(d, 0);
-    for (const [, cands] of candidates) {
-      cands.sort((a, b) => a.prio - b.prio);
-      let raw: unknown = null;
-      for (const c of cands) {
-        if (
-          c.dept !== null &&
-          c.dept !== undefined &&
-          String(c.dept).trim() !== ''
-        ) {
-          raw = c.dept;
-          break;
-        }
-      }
-      const dept = normaliseDepartment(raw);
-      contactsDeptMap.set(dept, (contactsDeptMap.get(dept) || 0) + 1);
+    for (const recipient of audience.recipients) {
+      contactsDeptMap.set(
+        recipient.department,
+        (contactsDeptMap.get(recipient.department) || 0) + 1
+      );
     }
     const contactsByDepartment = [...contactsDeptMap.entries()].map(
       ([department, count]) => ({ department, count })
@@ -366,7 +315,7 @@ export const getAnalytics = async (req: Request, res: Response) => {
     cache.set(cacheKey, { expires: Date.now() + 60000, data });
     return res.status(200).json({ status: 'success', data });
   } catch (error) {
-    console.error('GET ANALYTICS ERROR:', error);
+    logger.error('GET ANALYTICS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to fetch analytics',
@@ -504,7 +453,7 @@ export const exportAnalytics = async (req: Request, res: Response) => {
       .status(400)
       .json({ status: 'error', message: 'Unknown export type' });
   } catch (error) {
-    console.error('EXPORT ANALYTICS ERROR:', error);
+    logger.error('EXPORT ANALYTICS ERROR:', error);
     return res
       .status(500)
       .json({ status: 'error', message: 'Failed to export' });

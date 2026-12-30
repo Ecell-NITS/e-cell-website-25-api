@@ -18,7 +18,7 @@ import {
 
 const router = Router();
 
-// User routes — no auth required
+// User routes
 /**
  * @openapi
  * /api/recruitment/my-applications:
@@ -33,7 +33,7 @@ const router = Router();
  *     responses:
  *       200: { description: Applications, or an empty list when email is missing }
  */
-router.get('/my-applications', getMyApplications);
+router.get('/my-applications', protect, getMyApplications);
 /**
  * @openapi
  * /api/recruitment/apply/tech/save-draft:
@@ -190,7 +190,7 @@ router.post(
 router.get(
   '/admin/applications',
   protect,
-  restrictTo('ADMIN', 'SUPERADMIN'),
+  restrictTo('SUPERADMIN'),
   getAllApplications
 );
 /**
@@ -213,7 +213,7 @@ router.get(
 router.get(
   '/admin/applications/:id',
   protect,
-  restrictTo('ADMIN', 'SUPERADMIN'),
+  restrictTo('SUPERADMIN'),
   getApplicationById
 );
 

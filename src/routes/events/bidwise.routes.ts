@@ -6,6 +6,10 @@ import {
   getSingleBidWiseApplication,
 } from '../../controllers/events/Bid-wise';
 import { validate } from '../../middlewares/events/validate';
+import { emailPayloadSchema } from '../../validators/common.validator';
+import { verifyToken } from '../../middlewares/verifyToken';
+import { requireRole } from '../../middlewares/requireRole';
+import { Role } from '@prisma/client';
 import { bidWiseSchema } from '../../validators/events/bidwise.validator';
 
 const router = Router();
@@ -59,7 +63,12 @@ router.post('/register', validate(bidWiseSchema), createBidWiseApplication);
  *     responses:
  *       200: { description: All applications }
  */
-router.get('/all', getBidWiseApplications);
+router.get(
+  '/all',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  getBidWiseApplications
+);
 /**
  * @openapi
  * /api/events/bidwise/check:
@@ -78,7 +87,12 @@ router.get('/all', getBidWiseApplications);
  *     responses:
  *       200: { description: Registration state for this email }
  */
-router.post('/check', checkBidWiseApplication);
+router.post(
+  '/check',
+  verifyToken,
+  validate(emailPayloadSchema),
+  checkBidWiseApplication
+);
 /**
  * @openapi
  * /api/events/bidwise/single:
@@ -97,6 +111,11 @@ router.post('/check', checkBidWiseApplication);
  *     responses:
  *       200: { description: The application, or null }
  */
-router.post('/single', getSingleBidWiseApplication);
+router.post(
+  '/single',
+  verifyToken,
+  validate(emailPayloadSchema),
+  getSingleBidWiseApplication
+);
 
 export default router;

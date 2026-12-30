@@ -5,7 +5,9 @@ import prisma from '../../utils/prisma';
 import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
 import { deriveDepartmentFromEmail } from '../../services/departments';
+import { setRefreshCookie } from '../../utils/cookies';
 
+import { logger } from '../../utils/logger';
 const BACKEND_URL = env.BACKEND_URL;
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -60,7 +62,7 @@ export const googleCallback = async (
     };
 
     if (tokens.error || !tokens.access_token) {
-      console.error('Google token error:', tokens);
+      logger.error('Google token error:', tokens);
       throw new AppError(
         tokens.error_description ?? 'Failed to get Google tokens',
         400
@@ -145,13 +147,7 @@ export const googleCallback = async (
     });
 
     // Set refresh token cookie
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
-      maxAge: ONE_WEEK,
-      path: '/',
-    });
+    setRefreshCookie(res, refreshToken, ONE_WEEK);
 
     // Sanitize user for frontend — prefer userimg over Google picture
     const safeUser = {

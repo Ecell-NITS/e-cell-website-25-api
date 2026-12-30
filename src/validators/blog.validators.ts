@@ -23,6 +23,15 @@ export const createBlogSchema = z.object({
   status: z.string().optional(),
 });
 
+/* updateBlog */
+export const updateBlogSchema = z.object({
+  title: z.string().min(1).optional(),
+  intro: z.string().optional(),
+  content: z.string().optional(),
+  tag: z.string().optional(),
+  topicPic: z.string().url().optional(),
+});
+
 /* createApiBlog */
 export const createApiBlogSchema = z.object({
   blogId: z.string(),

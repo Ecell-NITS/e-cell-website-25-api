@@ -2,12 +2,18 @@ import { Router } from 'express';
 import multer from 'multer';
 import { uploadImage } from '../controllers/upload.controller';
 import { verifyToken } from '../middlewares/verifyToken';
+import { uploadLimiter } from '../middlewares/rateLimiter';
 
 const router = Router();
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB
+    files: 1,
+    fields: 5,
+    parts: 10,
+  },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
@@ -41,6 +47,12 @@ const upload = multer({
  *       401: { description: Not logged in }
  *       500: { description: Upload failed }
  */
-router.post('/image', verifyToken, upload.single('image'), uploadImage);
+router.post(
+  '/image',
+  verifyToken,
+  uploadLimiter,
+  upload.single('image'),
+  uploadImage
+);
 
 export default router;

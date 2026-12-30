@@ -98,7 +98,7 @@ router.post('/verify-otp', otpLimiter, verifyOtp);
  *       200: { description: Returns `exists` true or false }
  *       400: { description: Email is required }
  */
-router.post('/checkEmail', checkEmail);
+router.post('/checkEmail', authLimiter, checkEmail);
 
 // --- Google OAuth ---
 /**
@@ -233,7 +233,7 @@ router.post('/logout', loginController.logout);
  *     responses:
  *       200: { description: OTP sent if the account exists }
  */
-router.post('/forgot-password', passwordController.forgotPassword);
+router.post('/forgot-password', authLimiter, passwordController.forgotPassword);
 /**
  * @openapi
  * /api/auth/reset-password:
@@ -256,7 +256,7 @@ router.post('/forgot-password', passwordController.forgotPassword);
  *       400: { description: OTP wrong or expired }
  *       404: { description: User not found }
  */
-router.post('/reset-password', passwordController.resetPassword);
+router.post('/reset-password', authLimiter, passwordController.resetPassword);
 
 // --- Profiles ---
 /**
@@ -367,7 +367,7 @@ router.delete('/delete-account', profileController.deleteAccount);
  */
 router.get(
   '/all-accounts',
-  restrictTo(Role.ADMIN, Role.SUPERADMIN),
+  restrictTo(Role.SUPERADMIN),
   profileController.getAllUsers
 );
 

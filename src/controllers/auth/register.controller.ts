@@ -7,6 +7,7 @@ import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
 import { registerSchema } from '../../validators/auth.validator';
 import prisma from '../../utils/prisma';
+import { setRefreshCookie } from '../../utils/cookies';
 import { SignOptions } from 'jsonwebtoken';
 import {
   deriveDepartmentFromEmail,
@@ -52,12 +53,7 @@ const _createSendToken = async (
     },
   });
 
-  res.cookie('refreshToken', refreshToken, {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: ONE_WEEK,
-  });
+  setRefreshCookie(res, refreshToken, ONE_WEEK);
 
   res
     .status(statusCode)

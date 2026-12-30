@@ -6,11 +6,8 @@ import {
   adminBlogUpdateSchema,
 } from '../validators/adminBlog.validator';
 
-const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
-
-function isObjectId(id: string) {
-  return OBJECT_ID.test(id);
-}
+import { logger } from '../utils/logger';
+import { isObjectId } from '../utils/params';
 
 function errorMessage(error: unknown, fallback: string) {
   if (
@@ -40,7 +37,7 @@ export const listBlogs = async (_req: Request, res: Response) => {
 
     return res.status(200).json({ status: 'success', data: sorted });
   } catch (error) {
-    console.error('LIST BLOGS ERROR:', error);
+    logger.error('LIST BLOGS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to fetch blogs',
@@ -84,7 +81,7 @@ export const createBlog = async (req: Request, res: Response) => {
 
     return res.status(201).json({ status: 'success', data: blog });
   } catch (error) {
-    console.error('CREATE BLOG ERROR:', error);
+    logger.error('CREATE BLOG ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to create blog',
@@ -137,7 +134,7 @@ export const updateBlog = async (req: Request, res: Response) => {
 
     return res.status(200).json({ status: 'success', data: blog });
   } catch (error) {
-    console.error('UPDATE BLOG ERROR:', error);
+    logger.error('UPDATE BLOG ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: errorMessage(error, 'Failed to update blog'),
@@ -165,7 +162,7 @@ export const publishBlog = async (req: Request, res: Response) => {
 
     return res.status(200).json({ status: 'success', data: blog });
   } catch (error) {
-    console.error('PUBLISH BLOG ERROR:', error);
+    logger.error('PUBLISH BLOG ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: errorMessage(error, 'Failed to publish blog'),
@@ -193,7 +190,7 @@ export const deleteBlog = async (req: Request, res: Response) => {
       message: 'Blog deleted',
     });
   } catch (error) {
-    console.error('DELETE BLOG ERROR:', error);
+    logger.error('DELETE BLOG ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: errorMessage(error, 'Failed to delete blog'),

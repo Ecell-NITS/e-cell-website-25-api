@@ -18,6 +18,7 @@ import {
 } from '../controllers/blog.controller';
 import { verifyToken } from '../middlewares/verifyToken';
 import { requireRole } from '../middlewares/requireRole';
+import { writeLimiter } from '../middlewares/rateLimiter';
 import { Role } from '@prisma/client';
 
 const blogRoutes = Router();
@@ -53,7 +54,7 @@ const blogRoutes = Router();
  *       400: { description: Invalid body }
  *       401: { description: Not logged in }
  */
-blogRoutes.post('/createBlog', verifyToken, createBlog);
+blogRoutes.post('/createBlog', verifyToken, writeLimiter, createBlog);
 /**
  * @openapi
  * /api/blog/myPublishedBlogs:
@@ -126,7 +127,13 @@ blogRoutes.get('/tagSpecificBlogList/:tagName', tagSpecificBlogList);
  *       201: { description: Public blog created }
  *       400: { description: Invalid body }
  */
-blogRoutes.post('/apiBlogs', createApiBlog);
+blogRoutes.post(
+  '/apiBlogs',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  writeLimiter,
+  createApiBlog
+);
 
 /**
  * @openapi
@@ -231,7 +238,7 @@ blogRoutes.get('/acceptedBlogs', getAcceptedBlogs);
 blogRoutes.post(
   '/publishBlog/:Id',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   publishBlog
 );
 /**
@@ -254,7 +261,7 @@ blogRoutes.post(
 blogRoutes.delete(
   '/deleteBlog/:blogId',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   deleteBlog
 );
 /**
@@ -287,7 +294,7 @@ blogRoutes.delete(
  *       200: { description: Updated blog }
  *       400: { description: Invalid blog id }
  */
-blogRoutes.put('/editBlog/:blogId', verifyToken, editBlog);
+blogRoutes.put('/editBlog/:blogId', verifyToken, writeLimiter, editBlog);
 /**
  * @openapi
  * /api/blog/toggleLike/{blogId}:
@@ -305,6 +312,6 @@ blogRoutes.put('/editBlog/:blogId', verifyToken, editBlog);
  *       401: { description: Not logged in }
  *       404: { description: Blog not found }
  */
-blogRoutes.post('/toggleLike/:blogId', verifyToken, toggleLike);
+blogRoutes.post('/toggleLike/:blogId', verifyToken, writeLimiter, toggleLike);
 
 export default blogRoutes;

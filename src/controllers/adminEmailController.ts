@@ -27,9 +27,9 @@ import {
   testEmailSchema,
 } from '../validators/emailCampaign.validator';
 
+import { logger } from '../utils/logger';
+import { isObjectId } from '../utils/params';
 const ROLES = ['CLIENT', 'ADMIN', 'SUPERADMIN'] as const;
-
-const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
 
 const emailDomain = (email: string): string => {
   const at = email.lastIndexOf('@');
@@ -109,7 +109,7 @@ export const getAudiences = async (_req: Request, res: Response) => {
       },
     });
   } catch (error) {
-    console.error('GET AUDIENCES ERROR:', error);
+    logger.error('GET AUDIENCES ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to load audience counts',
@@ -146,7 +146,7 @@ export const previewAudience = async (req: Request, res: Response) => {
       },
     });
   } catch (error) {
-    console.error('PREVIEW AUDIENCE ERROR:', error);
+    logger.error('PREVIEW AUDIENCE ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to preview audience',
@@ -208,7 +208,7 @@ export const sendTest = async (req: Request, res: Response) => {
       data: { sentTo: req.user.email },
     });
   } catch (error) {
-    console.error('SEND TEST EMAIL ERROR:', error);
+    logger.error('SEND TEST EMAIL ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to send test email',
@@ -271,7 +271,7 @@ export const sendCampaign = async (req: Request, res: Response) => {
       data: campaign,
     });
   } catch (error) {
-    console.error('SEND CAMPAIGN ERROR:', error);
+    logger.error('SEND CAMPAIGN ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to start campaign',
@@ -292,7 +292,7 @@ export const listEmailCampaigns = async (_req: Request, res: Response) => {
       data: campaigns,
     });
   } catch (error) {
-    console.error('LIST CAMPAIGNS ERROR:', error);
+    logger.error('LIST CAMPAIGNS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to load campaigns',
@@ -307,7 +307,7 @@ export const listEmailCampaigns = async (_req: Request, res: Response) => {
 export const getEmailCampaign = async (req: Request, res: Response) => {
   const id = req.params.id as string;
 
-  if (!id || !OBJECT_ID_RE.test(id)) {
+  if (!id || !isObjectId(id)) {
     return res.status(404).json({
       status: 'error',
       message: 'Campaign not found',
@@ -326,7 +326,7 @@ export const getEmailCampaign = async (req: Request, res: Response) => {
 
     return res.status(200).json({ status: 'success', data: detail });
   } catch (error) {
-    console.error('GET CAMPAIGN ERROR:', error);
+    logger.error('GET CAMPAIGN ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to load campaign',
@@ -341,7 +341,7 @@ export const getEmailCampaign = async (req: Request, res: Response) => {
 export const cancelEmailCampaign = async (req: Request, res: Response) => {
   const id = req.params.id as string;
 
-  if (!id || !OBJECT_ID_RE.test(id)) {
+  if (!id || !isObjectId(id)) {
     return res.status(404).json({
       status: 'error',
       message: 'Campaign not found',
@@ -375,7 +375,7 @@ export const cancelEmailCampaign = async (req: Request, res: Response) => {
       data: updated,
     });
   } catch (error) {
-    console.error('CANCEL CAMPAIGN ERROR:', error);
+    logger.error('CANCEL CAMPAIGN ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to cancel campaign',
@@ -390,7 +390,7 @@ export const cancelEmailCampaign = async (req: Request, res: Response) => {
 export const retryEmailCampaign = async (req: Request, res: Response) => {
   const id = req.params.id as string;
 
-  if (!id || !OBJECT_ID_RE.test(id)) {
+  if (!id || !isObjectId(id)) {
     return res.status(404).json({
       status: 'error',
       message: 'Campaign not found',
@@ -467,7 +467,7 @@ export const retryEmailCampaign = async (req: Request, res: Response) => {
       data: updated,
     });
   } catch (error) {
-    console.error('RETRY CAMPAIGN ERROR:', error);
+    logger.error('RETRY CAMPAIGN ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to retry campaign',

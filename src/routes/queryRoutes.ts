@@ -52,12 +52,7 @@ router.post('/send', publicLimiter, sendQuery);
  *       200: { description: Queries, newest first }
  *       403: { description: Wrong role }
  */
-router.get(
-  '/',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  getQueries
-);
+router.get('/', verifyToken, requireRole(Role.SUPERADMIN), getQueries);
 
 /**
  * @openapi
@@ -73,7 +68,7 @@ router.get(
 router.get(
   '/unread-count',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   getUnreadCount
 );
 
@@ -93,12 +88,7 @@ router.get(
  *       200: { description: The query }
  *       404: { description: Query not found }
  */
-router.get(
-  '/:id',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  getQueryById
-);
+router.get('/:id', verifyToken, requireRole(Role.SUPERADMIN), getQueryById);
 
 /**
  * @openapi
@@ -115,12 +105,7 @@ router.get(
  *     responses:
  *       200: { description: Updated query }
  */
-router.patch(
-  '/:id/read',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  markRead
-);
+router.patch('/:id/read', verifyToken, requireRole(Role.SUPERADMIN), markRead);
 
 /**
  * @openapi
@@ -140,7 +125,7 @@ router.patch(
 router.patch(
   '/:id/unread',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   markUnread
 );
 
@@ -159,11 +144,6 @@ router.patch(
  *     responses:
  *       200: { description: Query deleted }
  */
-router.delete(
-  '/:id',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  deleteQuery
-);
+router.delete('/:id', verifyToken, requireRole(Role.SUPERADMIN), deleteQuery);
 
 export default router;

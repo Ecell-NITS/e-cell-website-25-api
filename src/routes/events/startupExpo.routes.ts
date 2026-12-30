@@ -6,6 +6,10 @@ import {
   getSingleStartupExpoApplication,
 } from '../../controllers/events/StartupExpo';
 import { validate } from '../../middlewares/events/validate';
+import { emailPayloadSchema } from '../../validators/common.validator';
+import { verifyToken } from '../../middlewares/verifyToken';
+import { requireRole } from '../../middlewares/requireRole';
+import { Role } from '@prisma/client';
 import { startupExpoSchema } from '../../validators/events/startupExpo.validator';
 
 const router = Router();
@@ -64,7 +68,12 @@ router.post(
  *     responses:
  *       200: { description: All applications }
  */
-router.get('/all', getStartupExpoApplications);
+router.get(
+  '/all',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  getStartupExpoApplications
+);
 /**
  * @openapi
  * /api/events/startupexpo/check:
@@ -83,7 +92,12 @@ router.get('/all', getStartupExpoApplications);
  *     responses:
  *       200: { description: Registration state for this email }
  */
-router.post('/check', checkStartupExpoApplication);
+router.post(
+  '/check',
+  verifyToken,
+  validate(emailPayloadSchema),
+  checkStartupExpoApplication
+);
 /**
  * @openapi
  * /api/events/startupexpo/single:
@@ -102,6 +116,11 @@ router.post('/check', checkStartupExpoApplication);
  *     responses:
  *       200: { description: The application, or null }
  */
-router.post('/single', getSingleStartupExpoApplication);
+router.post(
+  '/single',
+  verifyToken,
+  validate(emailPayloadSchema),
+  getSingleStartupExpoApplication
+);
 
 export default router;

@@ -6,6 +6,10 @@ import {
   getSingleTreasureHuntApplication,
 } from '../../controllers/events/treasureApply';
 import { validate } from '../../middlewares/events/validate';
+import { emailPayloadSchema } from '../../validators/common.validator';
+import { verifyToken } from '../../middlewares/verifyToken';
+import { requireRole } from '../../middlewares/requireRole';
+import { Role } from '@prisma/client';
 import { treasureHuntSchema } from '../../validators/events/treasureApply.validator';
 
 const router = Router();
@@ -66,7 +70,12 @@ router.post(
  *     responses:
  *       200: { description: All applications }
  */
-router.get('/all', getTreasureHuntApplications);
+router.get(
+  '/all',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  getTreasureHuntApplications
+);
 /**
  * @openapi
  * /api/events/treasurehunt/check:
@@ -85,7 +94,12 @@ router.get('/all', getTreasureHuntApplications);
  *     responses:
  *       200: { description: Registration state for this email }
  */
-router.post('/check', checkTreasureHuntApplication);
+router.post(
+  '/check',
+  verifyToken,
+  validate(emailPayloadSchema),
+  checkTreasureHuntApplication
+);
 /**
  * @openapi
  * /api/events/treasurehunt/single:
@@ -104,6 +118,11 @@ router.post('/check', checkTreasureHuntApplication);
  *     responses:
  *       200: { description: The application, or null }
  */
-router.post('/single', getSingleTreasureHuntApplication);
+router.post(
+  '/single',
+  verifyToken,
+  validate(emailPayloadSchema),
+  getSingleTreasureHuntApplication
+);
 
 export default router;

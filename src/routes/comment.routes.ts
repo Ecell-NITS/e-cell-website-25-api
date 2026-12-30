@@ -3,6 +3,8 @@ import {
   getApiComments,
   createApiComment,
 } from '../controllers/comment.controller';
+import { verifyToken } from '../middlewares/verifyToken';
+import { writeLimiter } from '../middlewares/rateLimiter';
 
 const commentRoutes = Router();
 
@@ -51,6 +53,11 @@ commentRoutes.get('/apiComment/:postId', getApiComments);
  *       201: { description: Comment created }
  *       400: { description: Invalid body }
  */
-commentRoutes.post('/apicomment/:Id', createApiComment);
+commentRoutes.post(
+  '/apicomment/:Id',
+  verifyToken,
+  writeLimiter,
+  createApiComment
+);
 
 export default commentRoutes;

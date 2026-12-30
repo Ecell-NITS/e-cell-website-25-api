@@ -3,6 +3,7 @@ import { sendEmail } from './email';
 import { setTimeout } from 'timers';
 import prisma from './prisma';
 
+import { logger } from './logger';
 export const generateOtp = (): string => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
@@ -105,7 +106,7 @@ export const sendOtp = async (
     const { email } = req.body;
 
     const otp = generateOtp();
-    console.log(`OTP for ${email} is ${otp}`);
+    logger.info(`OTP for ${email} is ${otp}`);
 
     await deletePreviousOtps(email);
 
@@ -120,7 +121,7 @@ export const sendOtp = async (
     try {
       await sendOtpEmail(email, otp, html);
     } catch (error) {
-      console.error('Error sending email for OTP:', error);
+      logger.error('Error sending email for OTP:', error);
     }
 
     res.status(200).json({ message: 'OTP sent successfully' });
@@ -134,7 +135,7 @@ export const sendOtp = async (
       await prisma.otp.deleteMany({ where: { id: otpSent.id } });
     }, 60000 * 5);
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ message: 'Internal server error' });
   }
 };
@@ -167,7 +168,7 @@ export const verifyOtp = async (
 
     res.status(200).json({ message: 'OTP verified successfully' });
   } catch (error) {
-    console.log(error);
+    logger.info(error);
     res.status(500).json({ message: 'Internal server error' });
   }
 };

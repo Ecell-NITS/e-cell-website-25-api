@@ -17,6 +17,7 @@ import {
   SkippedEmail,
 } from './audienceService';
 
+import { logger } from '../utils/logger';
 export const BATCH_SIZE = 50;
 export const BATCH_PAUSE_MS = 700;
 
@@ -131,7 +132,7 @@ const writeSkippedLogs = async (
         error: row.reason,
       });
     } catch (error) {
-      console.error('SKIPPED LOG ERROR:', error);
+      logger.error('SKIPPED LOG ERROR:', error);
     }
   }
 };
@@ -201,7 +202,7 @@ export const runCampaignLoop = async (input: {
             error: message.slice(0, 500),
           });
         } catch (logError) {
-          console.error('FAILED LOG ERROR:', logError);
+          logger.error('FAILED LOG ERROR:', logError);
         }
       }
     }
@@ -277,13 +278,13 @@ export const startCampaign = async (input: StartCampaignInput) => {
           send: input.send,
         });
       } catch (error) {
-        console.error('CAMPAIGN SEND ERROR:', error);
+        logger.error('CAMPAIGN SEND ERROR:', error);
         try {
           await updateCampaignStatus(draft.id, 'FAILED', {
             finishedAt: new Date(),
           });
         } catch (updateError) {
-          console.error('CAMPAIGN STATUS ERROR:', updateError);
+          logger.error('CAMPAIGN STATUS ERROR:', updateError);
         }
       } finally {
         releaseLock(draft.id);
@@ -301,7 +302,7 @@ export const startCampaign = async (input: StartCampaignInput) => {
           finishedAt: new Date(),
         });
       } catch (updateError) {
-        console.error('CAMPAIGN STATUS ERROR:', updateError);
+        logger.error('CAMPAIGN STATUS ERROR:', updateError);
       }
     }
     lockBusy = false;
@@ -356,13 +357,13 @@ export const retryCampaign = async (input: RetryCampaignInput) => {
           isRetry: true,
         });
       } catch (error) {
-        console.error('CAMPAIGN RETRY ERROR:', error);
+        logger.error('CAMPAIGN RETRY ERROR:', error);
         try {
           await updateCampaignStatus(campaign.id, 'FAILED', {
             finishedAt: new Date(),
           });
         } catch (updateError) {
-          console.error('CAMPAIGN STATUS ERROR:', updateError);
+          logger.error('CAMPAIGN STATUS ERROR:', updateError);
         }
       } finally {
         releaseLock(campaign.id);

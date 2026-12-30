@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../prisma/client';
 import { sendEmail } from '../utils/email';
 import {
@@ -12,7 +12,8 @@ import {
   updateTeamMemberSchema,
 } from '../validators/teamMember.validator';
 
-const OBJECT_ID = /^[a-f\d]{24}$/i;
+import { logger } from '../utils/logger';
+import { isObjectId } from '../utils/params';
 
 /** Fields returned for one team member. */
 const memberSelect = {
@@ -70,7 +71,7 @@ const resolveTeamScope = async (
 
   // ADMIN or SUPERADMIN
   if (requested !== '') {
-    if (!OBJECT_ID.test(requested)) {
+    if (!isObjectId(requested)) {
       return { ok: false, status: 404, message: 'Team not found' };
     }
     const team = await prisma.team.findUnique({
@@ -94,7 +95,7 @@ const resolveTeamScope = async (
  * Returns the member when the check passes.
  */
 const resolveMemberScope = async (req: Request, memberId: string) => {
-  if (!OBJECT_ID.test(memberId)) {
+  if (!isObjectId(memberId)) {
     return { ok: false as const, status: 404, message: 'Member not found' };
   }
 
@@ -128,7 +129,9 @@ export const getTeams = async (_req: Request, res: Response) => {
         slug: true,
         description: true,
         isActive: true,
-        _count: { select: { members: true } },
+        // Count only active members so the number matches the Team page
+        // and the email audience.
+        _count: { select: { members: { where: { isActive: true } } } },
       },
     });
 
@@ -138,7 +141,7 @@ export const getTeams = async (_req: Request, res: Response) => {
       data: teams,
     });
   } catch (error) {
-    console.error('GET TEAMS ERROR:', error);
+    logger.error('GET TEAMS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to fetch teams',
@@ -220,7 +223,7 @@ export const listTeamMembers = async (req: Request, res: Response) => {
       data: members,
     });
   } catch (error) {
-    console.error('LIST TEAM MEMBERS ERROR:', error);
+    logger.error('LIST TEAM MEMBERS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to fetch team members',
@@ -316,7 +319,7 @@ export const exportTeamMembers = async (req: Request, res: Response) => {
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     return res.status(200).send(lines.join('\n'));
   } catch (error) {
-    console.error('EXPORT TEAM MEMBERS ERROR:', error);
+    logger.error('EXPORT TEAM MEMBERS ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to export team members',
@@ -418,7 +421,7 @@ export const addTeamMember = async (req: Request, res: Response) => {
       });
       emailSent = true;
     } catch (error) {
-      console.error('TEAM WELCOME EMAIL ERROR:', error);
+      logger.error('TEAM WELCOME EMAIL ERROR:', error);
       warning = 'Member added, but the welcome email could not be sent.';
     }
 
@@ -430,7 +433,7 @@ export const addTeamMember = async (req: Request, res: Response) => {
       ...(warning ? { warning } : {}),
     });
   } catch (error) {
-    console.error('ADD TEAM MEMBER ERROR:', error);
+    logger.error('ADD TEAM MEMBER ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to add team member',
@@ -444,6 +447,20 @@ export const addTeamMember = async (req: Request, res: Response) => {
  */
 export const updateTeamMember = async (req: Request, res: Response) => {
   const memberId = req.params.id as string;
+
+  // Team leads (ADMIN) may edit details, but only a SUPERADMIN may
+  // deactivate or reactivate a member.
+  if (
+    req.body &&
+    typeof req.body === 'object' &&
+    'isActive' in req.body &&
+    req.user?.role !== Role.SUPERADMIN
+  ) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Only a SUPERADMIN can change member status',
+    });
+  }
 
   const parsed = updateTeamMemberSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
@@ -509,7 +526,7 @@ export const updateTeamMember = async (req: Request, res: Response) => {
       data: updated,
     });
   } catch (error) {
-    console.error('UPDATE TEAM MEMBER ERROR:', error);
+    logger.error('UPDATE TEAM MEMBER ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to update team member',
@@ -523,6 +540,12 @@ export const updateTeamMember = async (req: Request, res: Response) => {
  */
 export const deleteTeamMember = async (req: Request, res: Response) => {
   const memberId = req.params.id as string;
+  if (req.user?.role !== Role.SUPERADMIN) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Only a SUPERADMIN can remove members',
+    });
+  }
   try {
     const scope = await resolveMemberScope(req, memberId);
     if (!scope.ok) {
@@ -550,7 +573,7 @@ export const deleteTeamMember = async (req: Request, res: Response) => {
       data: updated,
     });
   } catch (error) {
-    console.error('DELETE TEAM MEMBER ERROR:', error);
+    logger.error('DELETE TEAM MEMBER ERROR:', error);
     return res.status(500).json({
       status: 'error',
       message: 'Failed to remove team member',

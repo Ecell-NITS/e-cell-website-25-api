@@ -3,6 +3,7 @@ import prisma from '../utils/prisma';
 import { newsletterSchema } from '../validators/newsletter.validators';
 import { sendEmail } from '../utils/email';
 
+import { logger } from '../utils/logger';
 export const subscribe = async (req: Request, res: Response) => {
   const parsed = newsletterSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -30,7 +31,7 @@ export const subscribe = async (req: Request, res: Response) => {
         message: `Thank you for subscribing to the E-Cell newsletter! Get ready to dive into a world of entrepreneurial inspiration, valuable resources, and exciting updates. We can't wait to share our knowledge and support your entrepreneurial journey. Stay tuned for our first newsletter, packed with valuable content to help you thrive.\n\nDon't forget to check your spam folder.\n\nBest regards,\n\nE-Cell,\nNational Institute of Technology, Silchar`,
       });
     } catch (emailErr) {
-      console.error('Failed to send newsletter confirmation email:', emailErr);
+      logger.error('Failed to send newsletter confirmation email:', emailErr);
     }
 
     res.status(201).json({ message: 'Subscribed successfully' });

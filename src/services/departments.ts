@@ -111,6 +111,13 @@ export function deriveDepartmentFromEmail(email: unknown): Department {
   const domain = email.split('@')[1]?.toLowerCase().trim();
   if (!domain) return 'UNKNOWN';
 
+  // Only derive a department from NITS college emails. Other domains
+  // (gmail, yahoo, etc.) do not encode a department. Match the exact
+  // domain or a subdomain, so "notnits.ac.in" is rejected.
+  if (domain !== 'nits.ac.in' && !domain.endsWith('.nits.ac.in')) {
+    return 'UNKNOWN';
+  }
+
   // Try each part of the domain, from the left: cse.nits.ac.in -> cse.
   for (const part of domain.split('.')) {
     if (SHORT_CODES[part]) return SHORT_CODES[part];

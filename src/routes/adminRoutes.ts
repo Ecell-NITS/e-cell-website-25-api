@@ -1,11 +1,16 @@
 import { Router } from 'express';
-import { getUsers, updateUserRole } from '../controllers/adminController';
+import {
+  getUsers,
+  updateUserRole,
+  updateUserDepartment,
+} from '../controllers/adminController';
 import {
   getAnalytics,
   exportAnalytics,
 } from '../controllers/adminAnalyticsController';
 import { verifyToken } from '../middlewares/verifyToken';
 import { requireRole } from '../middlewares/requireRole';
+import { writeLimiter } from '../middlewares/rateLimiter';
 
 import { Role } from '@prisma/client';
 
@@ -47,6 +52,7 @@ router.put(
   '/make-admin/:userId',
   verifyToken,
   requireRole(Role.SUPERADMIN),
+  writeLimiter,
   (req, res) => updateUserRole(req, res, Role.ADMIN)
 );
 
@@ -72,20 +78,29 @@ router.put(
   '/make-client/:userId',
   verifyToken,
   requireRole(Role.SUPERADMIN),
+  writeLimiter,
   (req, res) => updateUserRole(req, res, Role.CLIENT)
+);
+
+router.patch(
+  '/users/:userId/department',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  writeLimiter,
+  updateUserDepartment
 );
 
 router.get(
   '/analytics',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   getAnalytics
 );
 
 router.get(
   '/analytics/export',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   exportAnalytics
 );
 

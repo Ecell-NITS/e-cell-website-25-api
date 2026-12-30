@@ -12,6 +12,7 @@ import {
 } from '../controllers/adminEmailController';
 import { verifyToken } from '../middlewares/verifyToken';
 import { requireRole } from '../middlewares/requireRole';
+import { emailLimiter } from '../middlewares/rateLimiter';
 
 const router = Router();
 
@@ -30,7 +31,7 @@ const router = Router();
 router.get(
   '/audiences',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   getAudiences
 );
 
@@ -67,7 +68,7 @@ router.get(
 router.post(
   '/preview',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   previewAudience
 );
 
@@ -98,7 +99,8 @@ router.post(
 router.post(
   '/test',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  emailLimiter,
   sendTest
 );
 
@@ -130,7 +132,8 @@ router.post(
 router.post(
   '/send',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  emailLimiter,
   sendCampaign
 );
 
@@ -149,7 +152,7 @@ router.post(
 router.get(
   '/campaigns',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   listEmailCampaigns
 );
 
@@ -174,7 +177,7 @@ router.get(
 router.get(
   '/campaigns/:id',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   getEmailCampaign
 );
 
@@ -201,7 +204,8 @@ router.get(
 router.post(
   '/campaigns/:id/retry',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  emailLimiter,
   retryEmailCampaign
 );
 
@@ -227,7 +231,8 @@ router.post(
 router.post(
   '/campaigns/:id/cancel',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
+  emailLimiter,
   cancelEmailCampaign
 );
 

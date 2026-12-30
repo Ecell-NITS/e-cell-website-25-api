@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../../utils/prisma';
 import { sendEmail } from '../../utils/email';
 
+import { logger } from '../../utils/logger';
 interface TeamMember {
   name: string;
   phone: string;
@@ -157,7 +158,7 @@ export const createStartupExpoApplication = async (
           html,
         });
       } catch (error) {
-        console.error(
+        logger.error(
           'Error sending email for Startup Expo Registration:',
           error
         );
@@ -169,7 +170,7 @@ export const createStartupExpoApplication = async (
       });
     }
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ message: 'Something went wrong!' });
   }
 };
@@ -183,7 +184,7 @@ export const getStartupExpoApplications = async (
     const applications = await prisma.startupExpo.findMany();
     res.json(applications);
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ message: 'Failed to fetch applications.' });
   }
 };
@@ -193,6 +194,13 @@ export const checkStartupExpoApplication = async (
   req: Request,
   res: Response
 ) => {
+  const requestedEmail = String(req.body.email ?? '')
+    .trim()
+    .toLowerCase();
+  const userEmail = (req.user?.email ?? '').trim().toLowerCase();
+  if (req.user?.role !== 'SUPERADMIN' && requestedEmail !== userEmail) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
   const { email } = req.body;
 
   try {
@@ -201,7 +209,7 @@ export const checkStartupExpoApplication = async (
     });
     res.json(app);
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ message: 'Error checking application.' });
   }
 };

@@ -6,6 +6,10 @@ import {
   checkAdovationApplication,
 } from '../../controllers/events/Adovation';
 import { validate } from '../../middlewares/events/validate';
+import { emailPayloadSchema } from '../../validators/common.validator';
+import { verifyToken } from '../../middlewares/verifyToken';
+import { requireRole } from '../../middlewares/requireRole';
+import { Role } from '@prisma/client';
 import { adovationSchema } from '../../validators/events/advocation.validator';
 
 const router = Router();
@@ -60,7 +64,12 @@ router.post('/register', validate(adovationSchema), createAdovationApplication);
  *     responses:
  *       200: { description: All applications }
  */
-router.get('/all', getAdovationApplications);
+router.get(
+  '/all',
+  verifyToken,
+  requireRole(Role.SUPERADMIN),
+  getAdovationApplications
+);
 /**
  * @openapi
  * /api/events/adovation/check:
@@ -79,7 +88,12 @@ router.get('/all', getAdovationApplications);
  *     responses:
  *       200: { description: Registration state for this email }
  */
-router.post('/check', checkAdovationApplication);
+router.post(
+  '/check',
+  verifyToken,
+  validate(emailPayloadSchema),
+  checkAdovationApplication
+);
 /**
  * @openapi
  * /api/events/adovation/single:
@@ -98,6 +112,11 @@ router.post('/check', checkAdovationApplication);
  *     responses:
  *       200: { description: The application, or null }
  */
-router.post('/single', getSingleAdovationApplication);
+router.post(
+  '/single',
+  verifyToken,
+  validate(emailPayloadSchema),
+  getSingleAdovationApplication
+);
 
 export default router;

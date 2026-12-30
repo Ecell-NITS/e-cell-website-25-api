@@ -68,12 +68,7 @@ router.post('/check-email', publicLimiter, checkEmail);
  *       200: { description: Subscribers, newest first }
  *       403: { description: Wrong role }
  */
-router.get(
-  '/',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  getSubscribers
-);
+router.get('/', verifyToken, requireRole(Role.SUPERADMIN), getSubscribers);
 
 /**
  * @openapi
@@ -99,7 +94,7 @@ router.get(
 router.post(
   '/unsubscribe',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   unsubscribe
 );
 

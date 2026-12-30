@@ -2,9 +2,12 @@ import { Request, Response } from 'express';
 import prisma from '../utils/prisma';
 import { createBlogSchema } from '../validators/blog.validators';
 import { createApiBlogSchema } from '../validators/blog.validators';
+import { updateBlogSchema } from '../validators/blog.validators';
 import { sendEmail } from '../utils/email';
 import { env } from '../config/env';
+import { isObjectId } from '../utils/params';
 
+import { logger } from '../utils/logger';
 const buildBlogNotificationHtml = (
   title: string,
   authorName: string,
@@ -90,7 +93,7 @@ export const createBlog = async (req: Request, res: Response) => {
         ),
       });
     } catch (emailErr) {
-      console.error('Failed to send blog notification email:', emailErr);
+      logger.error('Failed to send blog notification email:', emailErr);
     }
 
     return res.status(201).json({
@@ -98,7 +101,7 @@ export const createBlog = async (req: Request, res: Response) => {
       data: blog,
     });
   } catch (error) {
-    console.error('Blog creation error:', error);
+    logger.error('Blog creation error:', error);
     return res.status(500).json({
       message: error instanceof Error ? error.message : 'Internal server error',
     });
@@ -119,16 +122,16 @@ export const myPublishedBlogs = async (req: Request, res: Response) => {
     const limit = 2;
     const skip = (page - 1) * limit;
 
+    // Public endpoint: only published (accepted) blogs may be listed.
+    const where = { writerEmail, isAccepted: true };
     const [blogs, total] = await Promise.all([
       prisma.blog.findMany({
-        where: { writerEmail },
+        where,
         orderBy: { timeStamp: 'desc' },
         skip,
         take: limit,
       }),
-      prisma.blog.count({
-        where: { writerEmail },
-      }),
+      prisma.blog.count({ where }),
     ]);
 
     return res.status(200).json({
@@ -142,7 +145,7 @@ export const myPublishedBlogs = async (req: Request, res: Response) => {
       data: blogs,
     });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     return res.status(500).json({
       message: 'Internal server error',
     });
@@ -186,7 +189,7 @@ export const publicWrittenBlog = async (req: Request, res: Response) => {
       data: blogs,
     });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     return res.status(500).json({
       message: 'Internal server error',
     });
@@ -240,7 +243,7 @@ export const tagSpecificBlogList = async (req: Request, res: Response) => {
       data: blogs,
     });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     return res.status(500).json({
       message: 'Internal server error',
     });
@@ -267,30 +270,34 @@ export const createApiBlog = async (req: Request, res: Response) => {
       });
     }
 
-    console.error(error);
+    logger.error(error);
     return res.status(500).json({ message: 'Internal server error' });
   }
 };
 
-//  Get All Blogs
+//  Get All Published Blogs (pending/draft blogs are never exposed publicly)
 export const getBlogs = async (_req: Request, res: Response) => {
   try {
-    const blogs = await prisma.blog.findMany();
+    const blogs = await prisma.blog.findMany({
+      where: { isAccepted: true },
+      orderBy: { timeStamp: 'desc' },
+    });
     res.status(200).json(blogs);
   } catch (error) {
-    console.error('FULL ERROR:', error);
+    logger.error('FULL ERROR:', error);
     res.status(500).json({ error });
   }
 };
 //  Get Blog by ID
 export const getBlogById = async (req: Request, res: Response) => {
   const { blogId } = req.params;
-  if (!blogId || Array.isArray(blogId)) {
+  if (!isObjectId(blogId)) {
     return res.status(400).json({ error: 'Invalid blog ID.' });
   }
   try {
     const blog = await prisma.blog.findUnique({ where: { id: blogId } });
-    if (blog) res.status(200).json(blog);
+    // Only published (accepted) blogs are visible through this public endpoint.
+    if (blog && blog.isAccepted) res.status(200).json(blog);
     else res.status(404).json({ error: 'Blog not found.' });
   } catch {
     // Removed the error variable entirely to satisfy linter
@@ -308,7 +315,7 @@ function toSlug(title: string): string {
 // Get a draft/pending blog by ID — only the author or admin/superadmin can view
 export const getDraftBlog = async (req: Request, res: Response) => {
   const { blogId } = req.params;
-  if (!blogId || Array.isArray(blogId)) {
+  if (!isObjectId(blogId)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
   }
 
@@ -326,9 +333,9 @@ export const getDraftBlog = async (req: Request, res: Response) => {
       return res.status(200).json({ status: 'success', data: blog });
     }
 
-    // Only author or admin/superadmin can view drafts
+    // Only the author or a SUPERADMIN can view drafts.
     const isOwner = userId && blog.authorId === userId;
-    const isAdmin = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
+    const isAdmin = userRole === 'SUPERADMIN';
 
     if (!isOwner && !isAdmin) {
       return res
@@ -342,8 +349,6 @@ export const getDraftBlog = async (req: Request, res: Response) => {
   }
 };
 
-const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
-
 // Public blog lookup. Accepts a blog id or a title slug, but only returns accepted blogs.
 export const getBlogBySlug = async (req: Request, res: Response) => {
   const { slug } = req.params;
@@ -351,7 +356,7 @@ export const getBlogBySlug = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Invalid slug.' });
   }
   try {
-    if (OBJECT_ID_RE.test(slug)) {
+    if (isObjectId(slug)) {
       const byId = await prisma.blog.findUnique({ where: { id: slug } });
       if (byId?.isAccepted) {
         return res.status(200).json(byId);
@@ -413,7 +418,7 @@ export const getAcceptedBlogs = async (_req: Request, res: Response) => {
 // Publish Blog (Admin approves a blog)
 export const publishBlog = async (req: Request, res: Response) => {
   const { Id } = req.params;
-  if (!Id || Array.isArray(Id)) {
+  if (!isObjectId(Id)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
   }
 
@@ -436,7 +441,7 @@ export const publishBlog = async (req: Request, res: Response) => {
 // Delete Blog
 export const deleteBlog = async (req: Request, res: Response) => {
   const { blogId } = req.params;
-  if (!blogId || Array.isArray(blogId)) {
+  if (!isObjectId(blogId)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
   }
 
@@ -454,14 +459,48 @@ export const deleteBlog = async (req: Request, res: Response) => {
 // Edit Blog
 export const editBlog = async (req: Request, res: Response) => {
   const { blogId } = req.params;
-  const data = req.body;
-  if (!blogId || Array.isArray(blogId)) {
+  if (!isObjectId(blogId)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
   }
+
+  const userId = req.user?.id;
+  const userRole = req.user?.role;
+  if (!userId) {
+    return res.status(401).json({ error: 'Not authenticated.' });
+  }
+
   try {
+    const blog = await prisma.blog.findUnique({ where: { id: blogId } });
+    if (!blog) return res.status(404).json({ error: 'Blog not found.' });
+
+    // Only the author or a SUPERADMIN may edit a blog.
+    const isOwner = blog.authorId === userId;
+    const isSuperAdmin = userRole === 'SUPERADMIN';
+    if (!isOwner && !isSuperAdmin) {
+      return res
+        .status(403)
+        .json({ error: 'You do not have permission to edit this blog.' });
+    }
+
+    const parsed = updateBlogSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: parsed.error.issues,
+      });
+    }
+
+    const data = parsed.data;
     const updated = await prisma.blog.update({
       where: { id: blogId },
-      data: { ...data, timeStamp: data.timestamp },
+      data: {
+        ...(data.title !== undefined && { title: data.title }),
+        ...(data.intro !== undefined && { intro: data.intro }),
+        ...(data.content !== undefined && { content: data.content }),
+        ...(data.tag !== undefined && { tag: data.tag }),
+        ...(data.topicPic !== undefined && { topicPic: data.topicPic }),
+        timeStamp: new Date().toISOString(),
+      },
     });
     res.status(200).json({ message: 'Updated successfully.', blog: updated });
   } catch {
@@ -472,7 +511,7 @@ export const editBlog = async (req: Request, res: Response) => {
 // Toggle Like on a Blog
 export const toggleLike = async (req: Request, res: Response) => {
   const { blogId } = req.params;
-  if (!blogId || Array.isArray(blogId)) {
+  if (!isObjectId(blogId)) {
     return res.status(400).json({ error: 'Invalid blog ID.' });
   }
 

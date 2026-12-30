@@ -40,6 +40,13 @@ router.get(
 );
 
 router.get(
+  '/trash',
+  verifyToken,
+  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  getDeletedResources
+);
+
+router.get(
   '/:id',
   verifyToken,
   requireRole(Role.ADMIN, Role.SUPERADMIN),
@@ -86,13 +93,6 @@ router.patch(
   verifyToken,
   requireRole(Role.ADMIN, Role.SUPERADMIN),
   cancelResourceSchedule
-);
-
-router.get(
-  '/trash',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  getDeletedResources
 );
 
 router.patch(

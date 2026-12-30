@@ -141,6 +141,7 @@ export const getResources = async (
       category,
       search,
       featured,
+      tags,
       page,
       limit,
       sortBy,
@@ -154,6 +155,7 @@ export const getResources = async (
     // 3. Build type-safe Prisma filters
     const where: Prisma.ResourceWhereInput = {
       isDeleted: false,
+      ...(tags && { tags: { hasSome: tags } }),
       ...(type && { type }),
       ...(status && { status }),
       ...(category && { category }),
@@ -176,7 +178,7 @@ export const getResources = async (
     };
 
     // 5. Fetch resources and total count
-    const [resources, total] = await prisma.$transaction([
+    const [resources, total] = await Promise.all([
       prisma.resource.findMany({
         where,
         skip: (pageNumber - 1) * limitNumber,
@@ -219,7 +221,7 @@ export const getDeletedResources = async (
       isDeleted: true,
     };
 
-    const [resources, total] = await prisma.$transaction([
+    const [resources, total] = await Promise.all([
       prisma.resource.findMany({
         where,
         skip: (pageNumber - 1) * limitNumber,
@@ -324,13 +326,28 @@ export const updateResource = async (
       });
     }
 
-    // 5. Update the resource
-    const updatedResource = await prisma.resource.update({
-      where: { id },
+    // 5. Atomically update only if the resource is not deleted
+    const result = await prisma.resource.updateMany({
+      where: {
+        id,
+        isDeleted: false,
+      },
       data: parsedData.data,
     });
 
-    // 6. Return updated resource
+    // 6. Handle concurrent deletion
+    if (result.count === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Resource not found or has been deleted',
+      });
+    }
+
+    // 7. Fetch the updated resource
+    const updatedResource = await prisma.resource.findUnique({
+      where: { id },
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Resource updated successfully',
@@ -379,8 +396,11 @@ export const updateResourceStatus = async (
 
     const newStatus = parsedData.data.status;
 
-    const updatedResource = await prisma.resource.update({
-      where: { id },
+    const result = await prisma.resource.updateMany({
+      where: {
+        id,
+        isDeleted: false,
+      },
       data: {
         status: newStatus,
         publishedAt: newStatus === 'PUBLISHED' ? new Date() : null,
@@ -388,9 +408,20 @@ export const updateResourceStatus = async (
       },
     });
 
+    if (result.count === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Resource not found or has been deleted',
+      });
+    }
+
+    const updatedResource = await prisma.resource.findUnique({
+      where: { id },
+    });
+
     return res.status(200).json({
       success: true,
-      message: `Resource status updated to ${parsedData.data.status}`,
+      message: `Resource status updated to ${newStatus}`,
       resource: updatedResource,
     });
   } catch (error) {
@@ -434,11 +465,25 @@ export const updateResourceFeatured = async (
       });
     }
 
-    const updatedResource = await prisma.resource.update({
-      where: { id },
+    const result = await prisma.resource.updateMany({
+      where: {
+        id,
+        isDeleted: false,
+      },
       data: {
         isFeatured: parsedData.data.isFeatured,
       },
+    });
+
+    if (result.count === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Resource not found or has been deleted',
+      });
+    }
+
+    const updatedResource = await prisma.resource.findUnique({
+      where: { id },
     });
 
     return res.status(200).json({
@@ -469,26 +514,24 @@ export const deleteResource = async (
       });
     }
 
-    // Find resource
-    const existingResource = await prisma.resource.findUnique({
-      where: { id },
-    });
-
-    if (!existingResource || existingResource.isDeleted) {
-      return res.status(404).json({
-        success: false,
-        message: 'Resource not found',
-      });
-    }
-
-    // Soft delete
-    await prisma.resource.update({
-      where: { id },
+    // Atomically soft-delete the resource
+    const result = await prisma.resource.updateMany({
+      where: {
+        id,
+        isDeleted: false,
+      },
       data: {
         isDeleted: true,
         deletedAt: new Date(),
       },
     });
+
+    if (result.count === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Resource not found or already deleted',
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -584,7 +627,8 @@ export const getPublicResources = async (
       });
     }
 
-    const { type, category, search, featured, page, limit } = parsedQuery.data;
+    const { type, category, search, featured, tags, page, limit } =
+      parsedQuery.data;
 
     // 2. Convert pagination values
     const pageNumber = Number(page);
@@ -596,7 +640,7 @@ export const getPublicResources = async (
       isDeleted: false,
 
       ...(type && { type }),
-
+      ...(tags && { tags: { hasSome: tags } }),
       ...(category && { category }),
 
       ...(featured !== undefined && {
@@ -612,7 +656,7 @@ export const getPublicResources = async (
     };
 
     // 4. Fetch resources and total count together
-    const [resources, total] = await prisma.$transaction([
+    const [resources, total] = await Promise.all([
       prisma.resource.findMany({
         where,
         select: publicResourceSelect,

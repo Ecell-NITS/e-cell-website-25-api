@@ -21,6 +21,7 @@ export const startResourceScheduler = () => {
           data: {
             status: 'PUBLISHED',
             publishedAt: now,
+            scheduledAt: null,
           },
         });
 

@@ -5,9 +5,14 @@ const commonFields = {
   description: z.string().trim().optional(),
   thumbnailUrl: z.url({ error: 'Invalid Thumbnail URL' }).optional(),
   category: z.string().trim().optional(),
-  tags: z.array(z.string().trim()).optional(),
+  tags: z.array(z.string().trim().min(1, 'Tags cannot be empty')).optional(),
   scheduledAt: z.iso.datetime().optional(),
 };
+
+const tagsQuerySchema = z
+  .string()
+  .transform(value => value.split(',').map(tag => tag.trim()))
+  .pipe(z.array(z.string().min(1, 'Tags cannot be empty')).min(1));
 
 const blogSchema = z.object({
   ...commonFields,
@@ -64,7 +69,7 @@ const commonUpdateFields = {
   description: z.string().trim().optional(),
   thumbnailUrl: z.url({ error: 'Invalid Thumbnail URL' }).optional(),
   category: z.string().trim().optional(),
-  tags: z.array(z.string().trim()).optional(),
+  tags: z.array(z.string().trim().min(1, 'Tags cannot be empty')).optional(),
 };
 
 const validateNonEmptyUpdate = <T extends z.ZodRawShape>(
@@ -128,6 +133,8 @@ export const publicResourceQuerySchema = z.object({
 
   category: z.string().trim().min(1).optional(),
 
+  tags: tagsQuerySchema.optional(),
+
   search: z.string().trim().min(1).optional(),
 
   featured: z.enum(['true', 'false']).optional(),
@@ -171,6 +178,8 @@ export const adminResourceQuerySchema = z
       .optional(),
 
     category: z.string().trim().min(1).optional(),
+
+    tags: tagsQuerySchema.optional(),
 
     search: z.string().trim().min(1).optional(),
 

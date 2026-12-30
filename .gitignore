@@ -34,8 +34,9 @@ prisma/dev.db-journal
 prisma/test.db
 prisma/test.db-journal
 
-# Local MongoDB data folder (used by pnpm db:start)
+# Local MongoDB data folder (used by pnpm db:start - removed)
 .local-mongo/
+
 
 # Logs
 logs
@@ -109,5 +110,3 @@ coverage/
 # Generated access logs
 access.log
 /Docs/
-# Dummy seed script (not for GitHub)
-scripts/seed-demo.mjs

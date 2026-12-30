@@ -10,8 +10,6 @@
     "lint": "eslint 'src/**/*.{ts,tsx}'",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
     "format": "prettier --write 'src/**/*.{ts,tsx,json}'",
-    "set-role": "node scripts/set-role.mjs",
-    "db:start": "node scripts/db-start.mjs",
     "db:push": "node scripts/db-push.mjs",
     "prepare": "husky",
     "check": "tsc --noEmit",

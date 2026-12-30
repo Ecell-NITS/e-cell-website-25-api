@@ -68,19 +68,6 @@ This is the core backend API for the **Entrepreneurship Cell, NIT Silchar** webs
 - JSON body size limit (10KB)
 - httpOnly / Secure / SameSite cookies
 
-### 🛠️ Admin Panel & Analytics
-- Admin dashboard analytics: `GET /api/admin/analytics`
-- Admin analytics CSV export: `GET /api/admin/analytics/export?type=users|applications|team`
-- Admin team management routes: `GET/POST/PATCH/DELETE /api/admin/team*` and `GET /api/admin/teams`
-- Admin blog management routes registered under `/api/admin/blogs/*`
-- Admin email campaigns registered under `/api/admin/email/*` (audiences, preview, test, send, campaigns, retry, cancel)
-- Webinar management routes registered under `/api/webinars/*`
-- Department allow-list validation for team members and email audiences
-- CSV exports escape formula-injection characters (`=`, `+`, `-`, `@`, tab, CR)
-- New webinars default to `DRAFT`
-- Team member status lock: only ADMIN/SUPERADMIN can change `isActive`
-- Role-based access control — `CLIENT`, `ADMIN`, `SUPERADMIN`
-
 ---
 
 ## 🏗️ Tech Stack

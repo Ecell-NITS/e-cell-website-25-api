@@ -271,7 +271,7 @@ model BusinessHackathonMembers {
   memberPhone           String
   teamName              String
   createdAt             DateTime @default(now())
-  
+
   // Compound index to prevent duplicate registrations
   @@unique([memberPhone, memberName])
 }
@@ -284,7 +284,7 @@ model TreasureHuntMembers {
   memberPhone           String?
   teamName              String
   createdAt             DateTime @default(now())
-  
+
   // Compound index to prevent duplicate registrations
   @@unique([memberName, memberPhone])
 }
@@ -297,7 +297,7 @@ model BidWiseMembers {
   memberPhone           String
   teamName              String
   createdAt             DateTime @default(now())
-  
+
   // Compound index to prevent duplicate registrations
   @@unique([memberPhone, memberName])
 }
@@ -310,7 +310,7 @@ model AdovationMembers {
   memberPhone           String
   teamName              String
   createdAt             DateTime @default(now())
-  
+
   // Compound index to prevent duplicate registrations
   @@unique([memberPhone, memberName])
 }

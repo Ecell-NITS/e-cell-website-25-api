@@ -244,20 +244,6 @@ The API will be available at `http://localhost:4000`.
 | `PATCH` | `/:id/read` | Mark as read (Admin) |
 | `DELETE` | `/:id` | Delete query (Admin) |
 
-### Admin Analytics & Email (`/api/admin`)
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `GET` | `/analytics` | 👑 | Dashboard analytics data |
-| `GET` | `/analytics/export` | 👑 | Export users, applications or team CSV |
-| `GET` | `/email/audiences` | 👑 | Audience counts by source, role, domain and department |
-| `POST` | `/email/preview` | 👑 | Preview audience count and sample recipients |
-| `POST` | `/email/test` | 👑 | Send one test email |
-| `POST` | `/email/send` | 👑 | Create and start an email campaign |
-| `GET` | `/email/campaigns` | 👑 | List campaigns |
-| `GET` | `/email/campaigns/:id` | 👑 | Campaign detail |
-| `POST` | `/email/campaigns/:id/retry` | 👑 | Retry failed recipients |
-| `POST` | `/email/campaigns/:id/cancel` | 👑 | Cancel a sending campaign |
-
 > **Legend:** ❌ Public · 🔒 Requires JWT · 🍪 Requires refresh token cookie · 👑 Admin/Superadmin only
 
 ---
@@ -294,7 +280,6 @@ The API will be available at `http://localhost:4000`.
 | Madhurjya Kaushik | Junior Web Developer | [GitHub](https://github.com/xanthate8) | [LinkedIn](https://www.linkedin.com/in/madhurjya-kaushik-752a53323) |
 | Nabonit Paul | Junior Web Developer | [GitHub](https://github.com/studen-bot) | [LinkedIn](https://www.linkedin.com/in/nabonit-paul-869050320) |
 | Swarup Das | Junior Web Developer | [GitHub](https://github.com/swarup081) | [LinkedIn](https://www.linkedin.com/in/swarup81/) |
-| Paakshik Badjatya | Junior Web Developer | [GitHub](http://github.com/paakshik/) | [LinkedIn](https://www.linkedin.com/in/paakshik-badjatya-8078a5381/) |
 
 ---
 
@@ -307,15 +292,3 @@ This project is licensed under the **ISC License**.
 <p align="center">
   Made with ❤️ by <a href="https://ecellnits.org">E-Cell NIT Silchar</a>
 </p>
-
----
-
-## Production deployment notes
-
-- **Environment variables**: the server validates required env vars at startup and fails fast. `DATABASE_URL` and `JWT_SECRET` are always required. In production, `CLIENT_URL`, `BREVO_API_KEY`, `BREVO_EMAIL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are also required. See `.env.example`. Never commit `.env` or backup files.
-- **Secrets**: `.env`, `.env.*` (except `.env.example`) and `*.bak` files are gitignored. Check with `git ls-files | grep -i env` before pushing.
-- **Health check**: `GET /health` pings MongoDB and returns `503` when the database is unreachable. Use it as the platform health check.
-- **Swagger**: `/api-docs` and `/api-docs.json` are only mounted when `NODE_ENV` is not `production`.
-- **Rate limits**: a global limiter covers all API routes; stricter limits apply to auth, uploads, bulk email and admin writes.
-- **Database schema**: the datasource is MongoDB, which Prisma does not support with `prisma migrate`. CI runs `prisma generate`; apply schema changes deliberately. `prisma db push` changes the live database, so never run it automatically in production.
-- **CI**: `.github/workflows/ci.yml` runs install, `prisma generate`, typecheck, lint and build.

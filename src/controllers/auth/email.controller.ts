@@ -1,15 +1,12 @@
 import { Request, Response } from 'express';
 import prisma from '../../utils/prisma';
-import { emailPayloadSchema } from '../../validators/common.validator';
-import { logger } from '../../utils/logger';
 
 export const checkEmail = async (req: Request, res: Response) => {
-  const parsed = emailPayloadSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: 'A valid email is required.' });
-  }
+  const { email } = req.body;
 
-  const { email } = parsed.data;
+  if (!email) {
+    return res.status(400).json({ error: 'Email is required.' });
+  }
 
   try {
     const user = await prisma.user.findUnique({ where: { email } });
@@ -18,8 +15,7 @@ export const checkEmail = async (req: Request, res: Response) => {
       exists: !!user,
       message: user ? 'Email exists.' : 'Email not found.',
     });
-  } catch (error) {
-    logger.error({ err: error }, 'checkEmail failed');
+  } catch {
     return res.status(500).json({ error: 'Server error.' });
   }
 };

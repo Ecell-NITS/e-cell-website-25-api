@@ -2,7 +2,6 @@ import { Request, Response } from 'express';
 import prisma from '../../utils/prisma';
 import { sendEmail } from '../../utils/email';
 
-import { logger } from '../../utils/logger';
 interface TeamMember {
   name: string;
   phone: string;
@@ -187,7 +186,7 @@ export const createBidWiseApplication = async (req: Request, res: Response) => {
           html,
         });
       } catch (emailError) {
-        logger.error(
+        console.error(
           'Error sending email for Bid-Wise Registration:',
           emailError
         );
@@ -198,7 +197,7 @@ export const createBidWiseApplication = async (req: Request, res: Response) => {
       });
     }
   } catch (error) {
-    logger.error(error);
+    console.error(error);
     res.status(500).json({ message: 'Something went wrong!' });
   }
 };
@@ -209,20 +208,13 @@ export const getBidWiseApplications = async (req: Request, res: Response) => {
     const applications = await prisma.bidWise.findMany();
     res.json(applications);
   } catch (error) {
-    logger.error(error);
+    console.error(error);
     res.status(500).json({ message: 'Failed to fetch applications.' });
   }
 };
 
 // Check if a user has already applied
 export const checkBidWiseApplication = async (req: Request, res: Response) => {
-  const requestedEmail = String(req.body.email ?? '')
-    .trim()
-    .toLowerCase();
-  const userEmail = (req.user?.email ?? '').trim().toLowerCase();
-  if (req.user?.role !== 'SUPERADMIN' && requestedEmail !== userEmail) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
   const { email } = req.body;
 
   try {
@@ -231,7 +223,7 @@ export const checkBidWiseApplication = async (req: Request, res: Response) => {
     });
     res.json(app);
   } catch (error) {
-    logger.error(error);
+    console.error(error);
     res.status(500).json({ message: 'Error checking application.' });
   }
 };

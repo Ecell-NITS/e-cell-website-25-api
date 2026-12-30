@@ -2,7 +2,6 @@ import { Request, Response } from 'express';
 import prisma from '../../utils/prisma';
 import { sendEmail } from '../../utils/email';
 
-import { logger } from '../../utils/logger';
 interface TeamMember {
   name: string;
   phone: string;
@@ -200,7 +199,7 @@ export const createBusinessHackathonApplication = async (
           html,
         });
       } catch (error) {
-        logger.error(
+        console.error(
           'Error sending email for Business Hackathon Registration:',
           error
         );
@@ -212,7 +211,7 @@ export const createBusinessHackathonApplication = async (
       });
     }
   } catch (error) {
-    logger.error(error);
+    console.error(error);
     res.status(500).json({
       message: 'Something went wrong!',
       error: String(error),
@@ -229,7 +228,7 @@ export const getBusinessHackathonApplications = async (
     const applications = await prisma.businessHackathon.findMany();
     res.json(applications);
   } catch (error) {
-    logger.error(error);
+    console.error(error);
     res.status(500).json({ message: 'Failed to fetch applications.' });
   }
 };
@@ -239,13 +238,6 @@ export const checkBusinessHackathonApplication = async (
   req: Request,
   res: Response
 ) => {
-  const requestedEmail = String(req.body.email ?? '')
-    .trim()
-    .toLowerCase();
-  const userEmail = (req.user?.email ?? '').trim().toLowerCase();
-  if (req.user?.role !== 'SUPERADMIN' && requestedEmail !== userEmail) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
   const { email } = req.body;
 
   try {
@@ -254,7 +246,7 @@ export const checkBusinessHackathonApplication = async (
     });
     res.json(app);
   } catch (error) {
-    logger.error(error);
+    console.error(error);
     res.status(500).json({ message: 'Error checking application.' });
   }
 };

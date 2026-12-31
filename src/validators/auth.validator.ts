@@ -4,6 +4,7 @@ export const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   name: z.string().min(2),
+  otp: z.string().length(6),
   bio: z.string().optional(),
   linkedin: z.string().optional(),
   github: z.string().optional(),

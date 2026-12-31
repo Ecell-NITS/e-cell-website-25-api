@@ -1,5 +1,3 @@
-
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,18 +7,16 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
 model User {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  email     String   @unique
-  name      String?
-  picture   String?
-  googleId  String?
-  password  String?
-  role      Role     @default(CLIENT)
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  email    String  @unique
+  name     String?
+  picture  String?
+  googleId String?
+  password String?
+  role     Role    @default(CLIENT)
 
-
-  isVerified   Boolean   @default(false) 
+  isVerified Boolean @default(false)
   userimg    String?
   bio        String?
   linkedin   String?
@@ -28,9 +24,8 @@ model User {
   instagram  String?
   facebook   String?
 
-
-  refreshTokens        RefreshToken[]
-  applications         RecruitmentApplication[]
+  refreshTokens RefreshToken[]
+  applications  RecruitmentApplication[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -39,34 +34,29 @@ model User {
 }
 
 model RefreshToken {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  token       String   @unique
-  userId      String   @db.ObjectId
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  token  String @unique
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  expiresAt   DateTime
-  revoked     Boolean  @default(false)
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@map("refresh_tokens")
 }
 
-
 model Query {
-  id        String   @id @map("_id")  @default(auto()) @db.ObjectId
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
   name      String
   email     String
   message   String
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
 }
-
-
-
-
 
 model Otp {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
@@ -83,31 +73,28 @@ model Newsletter {
   @@map("newsletters")
 }
 
-
-
 model Blog {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
   title       String?
   tag         String?
   intro       String?
   content     String?
   writerName  String?
   writerIntro String?
-  writerPic   String?  // Stores the image URL
+  writerPic   String? // Stores the image URL
   timeStamp   String?
-  topicPic    String?  // Stores the image URL
+  topicPic    String? // Stores the image URL
   writerEmail String?
 
-  isAccepted  Boolean  @default(false)
+  isAccepted Boolean @default(false)
 
-  subject     String?
-  text        String?
+  subject String?
+  text    String?
 
-  likes       String[] @default([])
-  authorId    String?
-  status      String?  @default("draft")
+  likes    String[] @default([])
+  authorId String?
+  status   String?  @default("draft")
 }
-
 
 enum Role {
   CLIENT
@@ -132,8 +119,78 @@ model PublicBlog {
   createdAt      DateTime @default(now())
 }
 
+enum ResourceType {
+  BLOG
+  BOOK
+  YOUTUBE
+  PODCAST
+  INSTAGRAM
+}
+
+enum ResourceStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+  SCHEDULED
+}
+
+model Resource {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  // Common information
+  title        String
+  description  String?
+  type         ResourceType
+  url          String?
+  content      String?
+  thumbnailUrl String?
+
+  // Organisation
+  category String?
+  tags     String[] @default([])
+  tagsNormalized String[] @default([])
+
+  // Book information
+  authorName      String?
+  isbn            String?
+  publisher       String?
+  publicationYear Int?
+
+  // YouTube information
+  channelName String?
+
+  // Podcast information
+  showName        String?
+  hostName        String?
+  episodeNumber   Int?
+  durationSeconds Int?
+
+  // Instagram information
+  accountName String?
+
+  // Publication and administration
+  isFeatured  Boolean        @default(false)
+  status      ResourceStatus @default(DRAFT)
+  createdById String?        @db.ObjectId
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+  scheduledAt DateTime?
+
+  isDeleted  Boolean   @default(false)
+  deletedAt  DateTime?
+
+  @@index([type, status])
+  @@index([category, status])
+  @@index([isFeatured, status])
+  @@index([createdAt])
+  @@index([isDeleted, status])
+  @@index([status, isDeleted, scheduledAt])
+}
+
 model Comment {
-  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  id String @id @default(auto()) @map("_id") @db.ObjectId
 
   postId        String
   commentAuthor String
@@ -141,24 +198,24 @@ model Comment {
   text          String
   userId        String
 
-  createdAt     DateTime @default(now())
+  createdAt DateTime @default(now())
 }
 
 //-----------------event specific----------------
 // Business Hackathon Event (Event ID: 1)
 model BusinessHackathon {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  teamName              String
-  teamLeaderName        String
-  teamLeaderEmail       String   @unique
-  teamLeaderPhone       String
-  teamLeaderScholarId   String?
-  collegeType           String   // "nit_silchar" or "other"
-  collegeName           String?  // Required if collegeType is "other"
-  department            String?
-  year                  String?
-  teamMembers           BusinessTeamMember[]
-  createdAt             DateTime @default(now())
+  id                  String               @id @default(auto()) @map("_id") @db.ObjectId
+  teamName            String
+  teamLeaderName      String
+  teamLeaderEmail     String               @unique
+  teamLeaderPhone     String
+  teamLeaderScholarId String?
+  collegeType         String // "nit_silchar" or "other"
+  collegeName         String? // Required if collegeType is "other"
+  department          String?
+  year                String?
+  teamMembers         BusinessTeamMember[]
+  createdAt           DateTime             @default(now())
 }
 
 type BusinessTeamMember {
@@ -169,21 +226,21 @@ type BusinessTeamMember {
 
 // Treasure Hunt Event (Event ID: 2)
 model TreasureHunt {
-  id                        String   @id @default(auto()) @map("_id") @db.ObjectId
-  teamName                  String
-  teamLeaderName            String
-  teamLeaderEmail           String   @unique
-  teamLeaderPhone           String
-  teamLeaderScholarId       String?
-  teamViceCaptainName       String
-  teamViceCaptainPhone      String
-  teamViceCaptainScholarId  String?
-  collegeType               String   // "nit_silchar" or "other"
-  collegeName               String?  // Required if collegeType is "other"
-  department                String?
-  year                      String?
-  teamMembers               TreasureTeamMember[]
-  createdAt                 DateTime @default(now())
+  id                       String               @id @default(auto()) @map("_id") @db.ObjectId
+  teamName                 String
+  teamLeaderName           String
+  teamLeaderEmail          String               @unique
+  teamLeaderPhone          String
+  teamLeaderScholarId      String?
+  teamViceCaptainName      String
+  teamViceCaptainPhone     String
+  teamViceCaptainScholarId String?
+  collegeType              String // "nit_silchar" or "other"
+  collegeName              String? // Required if collegeType is "other"
+  department               String?
+  year                     String?
+  teamMembers              TreasureTeamMember[]
+  createdAt                DateTime             @default(now())
 }
 
 type TreasureTeamMember {
@@ -193,18 +250,18 @@ type TreasureTeamMember {
 
 // BID-WISE Event (Event ID: 3)
 model BidWise {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  teamName              String
-  teamLeaderName        String
-  teamLeaderEmail       String   @unique
-  teamLeaderPhone       String
-  teamLeaderScholarId   String?
-  collegeType           String   // "nit_silchar" or "other"
-  collegeName           String?  // Required if collegeType is "other"
-  department            String?
-  year                  String?
-  teamMembers           BidWiseTeamMember[]
-  createdAt             DateTime @default(now())
+  id                  String              @id @default(auto()) @map("_id") @db.ObjectId
+  teamName            String
+  teamLeaderName      String
+  teamLeaderEmail     String              @unique
+  teamLeaderPhone     String
+  teamLeaderScholarId String?
+  collegeType         String // "nit_silchar" or "other"
+  collegeName         String? // Required if collegeType is "other"
+  department          String?
+  year                String?
+  teamMembers         BidWiseTeamMember[]
+  createdAt           DateTime            @default(now())
 }
 
 type BidWiseTeamMember {
@@ -214,18 +271,18 @@ type BidWiseTeamMember {
 
 // Adovation Event (Event ID: 4)
 model Adovation {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  teamName              String
-  teamLeaderName        String
-  teamLeaderEmail       String   @unique
-  teamLeaderPhone       String
-  teamLeaderScholarId   String?
-  collegeType           String   // "nit_silchar" or "other"
-  collegeName           String?  // Required if collegeType is "other"
-  department            String?
-  year                  String?
-  teamMembers           AdovationTeamMember[]
-  createdAt             DateTime @default(now())
+  id                  String                @id @default(auto()) @map("_id") @db.ObjectId
+  teamName            String
+  teamLeaderName      String
+  teamLeaderEmail     String                @unique
+  teamLeaderPhone     String
+  teamLeaderScholarId String?
+  collegeType         String // "nit_silchar" or "other"
+  collegeName         String? // Required if collegeType is "other"
+  department          String?
+  year                String?
+  teamMembers         AdovationTeamMember[]
+  createdAt           DateTime              @default(now())
 }
 
 type AdovationTeamMember {
@@ -236,20 +293,20 @@ type AdovationTeamMember {
 
 // Startup Expo Event (Event ID: 5)
 model StartupExpo {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  teamName              String
-  teamLeaderName        String
-  teamLeaderEmail       String   @unique
-  teamLeaderPhone       String
-  teamLeaderScholarId   String?
-  businessDescription   String
-  driveLink             String?
-  collegeType           String   // "nit_silchar" or "other"
-  collegeName           String?  // Required if collegeType is "other"
-  department            String?
-  year                  String?
-  teamMembers           StartupExpoTeamMember[]
-  createdAt             DateTime @default(now())
+  id                  String                  @id @default(auto()) @map("_id") @db.ObjectId
+  teamName            String
+  teamLeaderName      String
+  teamLeaderEmail     String                  @unique
+  teamLeaderPhone     String
+  teamLeaderScholarId String?
+  businessDescription String
+  driveLink           String?
+  collegeType         String // "nit_silchar" or "other"
+  collegeName         String? // Required if collegeType is "other"
+  department          String?
+  year                String?
+  teamMembers         StartupExpoTeamMember[]
+  createdAt           DateTime                @default(now())
 }
 
 type StartupExpoTeamMember {
@@ -261,55 +318,56 @@ type StartupExpoTeamMember {
 // Team Member Collections for validation
 // Business Hackathon Members
 model BusinessHackathonMembers {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  memberName            String
-  memberEmail           String?
-  memberPhone           String
-  teamName              String
-  createdAt             DateTime @default(now())
-  
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  memberName  String
+  memberEmail String?
+  memberPhone String
+  teamName    String
+  createdAt   DateTime @default(now())
+
   // Compound index to prevent duplicate registrations
   @@unique([memberPhone, memberName])
 }
 
 // Treasure Hunt Members
 model TreasureHuntMembers {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  memberName            String
-  memberEmail           String?
-  memberPhone           String?
-  teamName              String
-  createdAt             DateTime @default(now())
-  
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  memberName  String
+  memberEmail String?
+  memberPhone String?
+  teamName    String
+  createdAt   DateTime @default(now())
+
   // Compound index to prevent duplicate registrations
   @@unique([memberName, memberPhone])
 }
 
 // BID-WISE Members
 model BidWiseMembers {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  memberName            String
-  memberEmail           String?
-  memberPhone           String
-  teamName              String
-  createdAt             DateTime @default(now())
-  
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  memberName  String
+  memberEmail String?
+  memberPhone String
+  teamName    String
+  createdAt   DateTime @default(now())
+
   // Compound index to prevent duplicate registrations
   @@unique([memberPhone, memberName])
 }
 
 // Adovation Members
 model AdovationMembers {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
-  memberName            String
-  memberEmail           String?
-  memberPhone           String
-  teamName              String
-  createdAt             DateTime @default(now())
-  
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  memberName  String
+  memberEmail String?
+  memberPhone String
+  teamName    String
+  createdAt   DateTime @default(now())
+
   // Compound index to prevent duplicate registrations
   @@unique([memberPhone, memberName])
 }
+
 //-------------------------------------------------------------------
 
 // ─── Recruitment ─────────────────────────────────────────────────
@@ -336,38 +394,38 @@ enum TechTaskSelection {
 }
 
 model RecruitmentApplication {
-  id              String            @id @default(auto()) @map("_id") @db.ObjectId
-  userId          String?           @db.ObjectId
-  user            User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId String? @db.ObjectId
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  type            ApplicationType
-  status          ApplicationStatus @default(DRAFT)
+  type   ApplicationType
+  status ApplicationStatus @default(DRAFT)
 
   // ─── Shared fields ───
-  name            String
-  email           String
-  scholarId       String
-  branch          String?
-  whatsappNumber  String?
+  name           String
+  email          String
+  scholarId      String
+  branch         String?
+  whatsappNumber String?
 
   // ─── Tech-specific (nullable for DRAFT save) ───
-  techDomain            TechDomain?
-  domainOfPriorProject  String?
-  resumeLink            String?
-  githubProfileLink     String?
-  taskPreviewLink       String?
-  taskGithubRepoLink    String?
-  taskSelection         TechTaskSelection?
+  techDomain           TechDomain?
+  domainOfPriorProject String?
+  resumeLink           String?
+  githubProfileLink    String?
+  taskPreviewLink      String?
+  taskGithubRepoLink   String?
+  taskSelection        TechTaskSelection?
 
   // ─── Other Teams specific ───
-  instituteEmail        String?
-  whyJoinECell          String?
-  teamSelection         String[]          @default([])
-  pastContributions     String?
-  otherClubs            String?
+  instituteEmail    String?
+  whyJoinECell      String?
+  teamSelection     String[] @default([])
+  pastContributions String?
+  otherClubs        String?
 
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([email, type])
   @@index([status])

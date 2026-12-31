@@ -5,7 +5,7 @@ import commentRoutes from './routes/comment.routes';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { env, isProduction, isTest } from './config/env';
+import { env, isProduction } from './config/env';
 import { errorHandler } from './middlewares/errorHandler';
 import { AppError } from './utils/AppError';
 import { globalLimiter } from './middlewares/rateLimiter';
@@ -120,7 +120,7 @@ app.get('/health', async (_req, res) => {
 app.get('/version', (_req, res) => res.json({ version: '1.0.0' }));
 
 // ── Swagger docs (development only; disabled in production) ──
-if (!isProduction && !isTest) {
+if (!isProduction) {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
   // Raw JSON of the spec (for Postman, codegen, other tools)
   app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));

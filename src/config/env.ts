@@ -20,7 +20,7 @@ const optionalMissing = findMissingEnvVars(
   process.env,
   ALL_REQUIRED_ENV_VARS
 ).filter(name => !(REQUIRED_ENV_VARS as readonly string[]).includes(name));
-if (!isProd && optionalMissing.length > 0 && nodeEnv !== 'test') {
+if (!isProd && optionalMissing.length > 0) {
   // Local development can run without email/Cloudinary until those features
   // are used. Production refuses to start instead.
   process.stderr.write(
@@ -55,4 +55,3 @@ export const env = {
 } as const;
 
 export const isProduction = env.NODE_ENV === 'production';
-export const isTest = env.NODE_ENV === 'test';

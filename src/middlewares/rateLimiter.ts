@@ -1,12 +1,9 @@
 import rateLimit, { Options } from 'express-rate-limit';
 import { Request } from 'express';
 
-const isTestEnv = () => process.env.NODE_ENV === 'test';
-
 const baseOptions: Partial<Options> = {
   standardHeaders: true,
   legacyHeaders: false,
-  skip: () => isTestEnv(),
   handler: (_req, res) => {
     res.status(429).json({
       status: 'error',
@@ -20,8 +17,7 @@ export const globalLimiter = rateLimit({
   ...baseOptions,
   windowMs: 15 * 60 * 1000,
   max: 600,
-  skip: (req: Request) =>
-    isTestEnv() || req.path === '/health' || req.path === '/version',
+  skip: (req: Request) => req.path === '/health' || req.path === '/version',
 });
 
 /** Public read/write endpoints that do not require login (15 min window). */

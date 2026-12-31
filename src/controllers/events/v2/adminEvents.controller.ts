@@ -1,6 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import ExcelJS from 'exceljs';
-import { EventStatus, Prisma, RegistrationType } from '@prisma/client';
+import {
+  EventRegistrationStatus,
+  EventStatus,
+  Prisma,
+  RegistrationType,
+} from '@prisma/client';
 import prisma from '../../../utils/prisma';
 import { AppError } from '../../../utils/AppError';
 import { ensureDefaultTemplates } from '../../../utils/events/defaultTemplates';
@@ -51,6 +56,27 @@ function parseOptionalDate(
   return parsed;
 }
 
+function validateDeadlineOrder(
+  eventDate: Date | null | undefined,
+  registrationDeadline: Date | null | undefined
+): void {
+  if (eventDate && registrationDeadline && registrationDeadline > eventDate) {
+    throw new AppError(
+      'Registration deadline cannot be after the event date',
+      400
+    );
+  }
+}
+
+function sanitizeExcelCell(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  const str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
 // ─── Templates ────────────────────────────────────────────────────
 
 export const getTemplates = async (
@@ -96,6 +122,12 @@ export const createTemplate = async (
     const effectiveMin = registrationType === 'SOLO' ? 1 : minTeamSize;
     const effectiveMax = registrationType === 'SOLO' ? 1 : maxTeamSize;
 
+    if (registrationType === 'TEAM' && effectiveMax < 2) {
+      return next(
+        new AppError('TEAM templates must allow maxTeamSize of at least 2', 400)
+      );
+    }
+
     const template = await prisma.eventTemplate.create({
       data: {
         name,
@@ -131,6 +163,11 @@ export const updateTemplate = async (
     if (!existing) {
       return next(new AppError('Template not found', 404));
     }
+    if (existing.isSystem) {
+      return next(
+        new AppError('Default system templates cannot be modified', 400)
+      );
+    }
 
     const {
       name,
@@ -143,10 +180,23 @@ export const updateTemplate = async (
 
     const nextType = (registrationType ??
       existing.registrationType) as RegistrationType;
+    const isTransitionToTeam =
+      existing.registrationType === 'SOLO' && nextType === 'TEAM';
     const nextMin =
-      nextType === 'SOLO' ? 1 : (minTeamSize ?? existing.minTeamSize);
+      nextType === 'SOLO'
+        ? 1
+        : (minTeamSize ?? (isTransitionToTeam ? 2 : existing.minTeamSize));
     const nextMax =
-      nextType === 'SOLO' ? 1 : (maxTeamSize ?? existing.maxTeamSize);
+      nextType === 'SOLO'
+        ? 1
+        : (maxTeamSize ??
+          (isTransitionToTeam ? Math.max(nextMin, 5) : existing.maxTeamSize));
+
+    if (nextType === 'TEAM' && nextMax < 2) {
+      return next(
+        new AppError('TEAM templates must allow maxTeamSize of at least 2', 400)
+      );
+    }
 
     if (nextMin > nextMax) {
       return next(new AppError('maxTeamSize must be >= minTeamSize', 400));
@@ -306,14 +356,29 @@ export const createEvent = async (
       baseTemplate?.registrationType ??
       'TEAM') as RegistrationType;
 
+    const isTransitionFromSoloTemplate =
+      baseTemplate?.registrationType === 'SOLO' && finalRegType === 'TEAM';
+
     const finalMinSize =
       finalRegType === 'SOLO'
         ? 1
-        : (minTeamSize ?? baseTemplate?.minTeamSize ?? 2);
+        : (minTeamSize ??
+          (isTransitionFromSoloTemplate
+            ? 2
+            : (baseTemplate?.minTeamSize ?? 2)));
     const finalMaxSize =
       finalRegType === 'SOLO'
         ? 1
-        : (maxTeamSize ?? baseTemplate?.maxTeamSize ?? 5);
+        : (maxTeamSize ??
+          (isTransitionFromSoloTemplate
+            ? Math.max(finalMinSize, 5)
+            : (baseTemplate?.maxTeamSize ?? 5)));
+
+    if (finalRegType === 'TEAM' && finalMaxSize < 2) {
+      return next(
+        new AppError('TEAM events must allow maxTeamSize of at least 2', 400)
+      );
+    }
 
     if (finalMinSize > finalMaxSize) {
       return next(new AppError('maxTeamSize must be >= minTeamSize', 400));
@@ -333,6 +398,12 @@ export const createEvent = async (
       teamEditDeadline,
       'teamEditDeadline'
     );
+    validateDeadlineOrder(parsedEventDate, parsedRegDeadline);
+
+    const defaultEditDeadline =
+      parsedEditDeadline !== undefined
+        ? parsedEditDeadline
+        : (parsedRegDeadline ?? null);
 
     const finalEventSlug = slug
       ? await generateUniqueEventSlug(slug)
@@ -371,7 +442,7 @@ export const createEvent = async (
           venue: venue || null,
           eventDate: parsedEventDate ?? null,
           registrationDeadline: parsedRegDeadline ?? null,
-          teamEditDeadline: parsedEditDeadline ?? null,
+          teamEditDeadline: defaultEditDeadline,
           otherDeadlines: otherDeadlines
             ? (otherDeadlines as Prisma.InputJsonValue)
             : null,
@@ -437,10 +508,50 @@ export const updateEvent = async (
 
     const nextRegType = (registrationType ??
       existing.registrationType) as RegistrationType;
+
+    const registrationCount = await prisma.eventRegistration.count({
+      where: { eventId: id },
+    });
+
+    if (registrationCount > 0) {
+      if (
+        registrationType !== undefined &&
+        registrationType !== existing.registrationType
+      ) {
+        return next(
+          new AppError(
+            'Cannot change registrationType after registrations have been received',
+            400
+          )
+        );
+      }
+      if (maxTeamSize !== undefined && maxTeamSize < existing.maxTeamSize) {
+        return next(
+          new AppError(
+            'Cannot reduce maxTeamSize after registrations have been received',
+            400
+          )
+        );
+      }
+    }
+
+    const isTransitionToTeam =
+      existing.registrationType === 'SOLO' && nextRegType === 'TEAM';
     const nextMin =
-      nextRegType === 'SOLO' ? 1 : (minTeamSize ?? existing.minTeamSize);
+      nextRegType === 'SOLO'
+        ? 1
+        : (minTeamSize ?? (isTransitionToTeam ? 2 : existing.minTeamSize));
     const nextMax =
-      nextRegType === 'SOLO' ? 1 : (maxTeamSize ?? existing.maxTeamSize);
+      nextRegType === 'SOLO'
+        ? 1
+        : (maxTeamSize ??
+          (isTransitionToTeam ? Math.max(nextMin, 5) : existing.maxTeamSize));
+
+    if (nextRegType === 'TEAM' && nextMax < 2) {
+      return next(
+        new AppError('TEAM events must allow maxTeamSize of at least 2', 400)
+      );
+    }
 
     if (nextMin > nextMax) {
       return next(new AppError('maxTeamSize must be >= minTeamSize', 400));
@@ -455,6 +566,14 @@ export const updateEvent = async (
       teamEditDeadline,
       'teamEditDeadline'
     );
+
+    const effectiveEventDate =
+      parsedEventDate !== undefined ? parsedEventDate : existing.eventDate;
+    const effectiveRegDeadline =
+      parsedRegDeadline !== undefined
+        ? parsedRegDeadline
+        : existing.registrationDeadline;
+    validateDeadlineOrder(effectiveEventDate, effectiveRegDeadline);
 
     const updated = await prisma.event.update({
       where: { id },
@@ -534,25 +653,70 @@ export const getEventRegistrations = async (
   try {
     const id = String(req.params.id);
     const search =
-      typeof req.query.search === 'string'
-        ? req.query.search.trim().toLowerCase()
-        : '';
+      typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const statusParam =
+      typeof req.query.status === 'string'
+        ? req.query.status.toUpperCase()
+        : undefined;
+
+    if (
+      statusParam &&
+      !Object.values(EventRegistrationStatus).includes(
+        statusParam as EventRegistrationStatus
+      )
+    ) {
+      return next(new AppError('Invalid registration status filter', 400));
+    }
+
+    const parsedPage = Number.parseInt(String(req.query.page ?? '1'), 10);
+    const parsedLimit = Number.parseInt(String(req.query.limit ?? '20'), 10);
+    const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+    const limit =
+      Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.min(parsedLimit, 100)
+        : 20;
+    const skip = (page - 1) * limit;
 
     const event = await prisma.event.findUnique({ where: { id } });
     if (!event) {
       return next(new AppError('Event not found', 404));
     }
 
-    const allRegistrations = await prisma.eventRegistration.findMany({
-      where: { eventId: id },
-      orderBy: { createdAt: 'desc' },
-    });
+    const where: Prisma.EventRegistrationWhereInput = {
+      eventId: id,
+      ...(statusParam && {
+        status: statusParam as EventRegistrationStatus,
+      }),
+      ...(search && {
+        OR: [
+          { leaderName: { contains: search, mode: 'insensitive' } },
+          { leaderEmail: { contains: search, mode: 'insensitive' } },
+          { leaderPhone: { contains: search, mode: 'insensitive' } },
+          { teamName: { contains: search, mode: 'insensitive' } },
+          {
+            members: {
+              some: {
+                OR: [
+                  { memberName: { contains: search, mode: 'insensitive' } },
+                  { memberPhone: { contains: search, mode: 'insensitive' } },
+                  { memberEmail: { contains: search, mode: 'insensitive' } },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+    };
 
-    const registrations = search
-      ? allRegistrations.filter(r =>
-          JSON.stringify(r).toLowerCase().includes(search)
-        )
-      : allRegistrations;
+    const [registrations, total] = await Promise.all([
+      prisma.eventRegistration.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.eventRegistration.count({ where }),
+    ]);
 
     return res.status(200).json({
       status: 'success',
@@ -566,6 +730,12 @@ export const getEventRegistrations = async (
           formConfig: event.formConfig,
         },
         registrations,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
       },
     });
   } catch (error) {
@@ -673,24 +843,20 @@ export const exportEventRegistrations = async (
         id: reg.id,
         status: reg.status,
         createdAt: reg.createdAt.toISOString(),
-        teamName: reg.teamName ?? '',
-        leaderName: reg.leaderName,
-        leaderEmail: reg.leaderEmail,
-        leaderPhone: reg.leaderPhone,
+        teamName: sanitizeExcelCell(reg.teamName),
+        leaderName: sanitizeExcelCell(reg.leaderName),
+        leaderEmail: sanitizeExcelCell(reg.leaderEmail),
+        leaderPhone: sanitizeExcelCell(reg.leaderPhone),
       };
 
       for (const field of formConfig.fields) {
-        const val = responses[field.key];
-        row[`resp_${field.key}`] =
-          val === undefined || val === null ? '' : String(val);
+        row[`resp_${field.key}`] = sanitizeExcelCell(responses[field.key]);
       }
 
       for (let i = 0; i < maxMembers; i++) {
         const member = members[i] ?? {};
         for (const mf of formConfig.memberFields) {
-          const val = member[mf.key];
-          row[`member_${i}_${mf.key}`] =
-            val === undefined || val === null ? '' : String(val);
+          row[`member_${i}_${mf.key}`] = sanitizeExcelCell(member[mf.key]);
         }
       }
 

@@ -70,6 +70,98 @@ export interface ExtractedMemberRecord {
   role: 'LEADER' | 'MEMBER';
 }
 
+export const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
+export const MAX_PATTERN_LENGTH = 200;
+
+export function isValidObjectId(value: string): boolean {
+  return OBJECT_ID_REGEX.test(value);
+}
+
+export function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function isSafeRegexPattern(pattern: string): {
+  safe: boolean;
+  reason?: string;
+} {
+  if (pattern.length > MAX_PATTERN_LENGTH) {
+    return {
+      safe: false,
+      reason: `Pattern must be at most ${MAX_PATTERN_LENGTH} characters`,
+    };
+  }
+
+  try {
+    new RegExp(pattern);
+  } catch {
+    return { safe: false, reason: 'Pattern is not a valid regular expression' };
+  }
+
+  // Reject backreferences (\1..\9) and lookarounds ((?=...), (?!...), (?<=...), (?<!...))
+  if (/\\[1-9]/.test(pattern) || /\(\?[<=!]/.test(pattern)) {
+    return {
+      safe: false,
+      reason: 'Pattern contains unsupported backreferences or lookarounds',
+    };
+  }
+
+  // Strip escaped characters and character classes before scanning quantifier nesting
+  const stripped = pattern.replace(/\\./g, 'a').replace(/\[[^\]]*\]/g, 'a');
+
+  // Reject adjacent quantifiers such as ++, +*, *+, {1,2}+
+  if (/(?:[+*?]|\{\d+,?\d*\})\s*(?:[+*]|\{\d+,?\d*\})/.test(stripped)) {
+    return {
+      safe: false,
+      reason: 'Pattern contains consecutive quantifiers',
+    };
+  }
+
+  // Iteratively inspect innermost parenthesized groups for nested unbounded quantifiers
+  let current = stripped;
+  const innerGroupRegex = /\(([^()]*)\)(\{\d+,?\d*\}|[+*?])?/g;
+  while (innerGroupRegex.test(current)) {
+    let flagged = false;
+    current = current.replace(
+      innerGroupRegex,
+      (_match, body: string, quantifier?: string) => {
+        const isGroupUnbounded =
+          quantifier === '+' ||
+          quantifier === '*' ||
+          Boolean(
+            quantifier &&
+            /^\{\d+,(?:\d+)?\}$/.test(quantifier) &&
+            quantifier !== '{0,1}' &&
+            quantifier !== '{1,1}'
+          );
+        const bodyHasUnboundedQuantifier = /[+*]|\{\d+,(?:\d+)?\}/.test(body);
+        const bodyHasAlternation = body.includes('|');
+
+        if (
+          isGroupUnbounded &&
+          (bodyHasUnboundedQuantifier || bodyHasAlternation)
+        ) {
+          flagged = true;
+        }
+        return 'a';
+      }
+    );
+    if (flagged) {
+      return {
+        safe: false,
+        reason: 'Pattern contains potentially unsafe nested quantifiers',
+      };
+    }
+  }
+
+  return { safe: true };
+}
+
 export function parseFormConfig(raw: unknown): EventFormConfig {
   if (!raw || typeof raw !== 'object') {
     return { fields: [], memberFields: [] };
@@ -163,122 +255,63 @@ function buildFieldZodSchema(field: FormFieldConfig): z.ZodTypeAny {
   }
 
   if (field.type === 'email') {
-    const emailSchema = str
-      .email(`Please enter a valid email for ${field.label}`)
-      .transform(v => v.toLowerCase());
-    if (!field.required) {
-      return z
-        .string()
-        .trim()
-        .optional()
-        .transform(v => (v === '' ? undefined : v?.toLowerCase()))
-        .refine(
-          v => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v),
-          `Please enter a valid email for ${field.label}`
-        );
-    }
-    return emailSchema;
-  }
-
-  if (field.type === 'tel') {
-    if (!field.required) {
-      return z
-        .string()
-        .trim()
-        .optional()
-        .transform(v => (v === '' ? undefined : v))
-        .refine(
-          v => !v || /^\d{10}$/.test(v),
-          `${field.label} must be a 10-digit phone number`
-        );
-    }
-    return str.regex(
+    str = str.email(`Please enter a valid email for ${field.label}`);
+  } else if (field.type === 'tel') {
+    str = str.regex(
       /^\d{10}$/,
       `${field.label} must be a 10-digit phone number`
     );
   }
 
-  if (field.type === 'url') {
-    if (!field.required) {
-      return z
-        .string()
-        .trim()
-        .optional()
-        .transform(v => (v === '' ? undefined : v))
-        .refine(
-          v => !v || /^https?:\/\/.+/.test(v),
-          `${field.label} must be a valid http(s) URL`
-        );
+  if (field.pattern) {
+    const patternCheck = isSafeRegexPattern(field.pattern);
+    if (patternCheck.safe) {
+      str = str.regex(
+        new RegExp(field.pattern),
+        `${field.label} format is invalid`
+      );
     }
-    return str.regex(
-      /^https?:\/\/.+/,
+  }
+
+  let finalSchema: z.ZodTypeAny = str;
+
+  if (field.type === 'url') {
+    finalSchema = finalSchema.refine(
+      val => typeof val === 'string' && isHttpUrl(val),
       `${field.label} must be a valid http(s) URL`
     );
-  }
-
-  if (field.type === 'date') {
-    if (!field.required) {
-      return z
-        .string()
-        .trim()
-        .optional()
-        .transform(v => (v === '' ? undefined : v))
-        .refine(
-          v => !v || !Number.isNaN(Date.parse(v)),
-          `${field.label} must be a valid date`
-        );
-    }
-    return str.refine(
-      v => !Number.isNaN(Date.parse(v)),
+  } else if (field.type === 'date') {
+    finalSchema = finalSchema.refine(
+      val => typeof val === 'string' && !Number.isNaN(Date.parse(val)),
       `${field.label} must be a valid date`
     );
-  }
-
-  if (field.type === 'select' && field.options && field.options.length > 0) {
+  } else if (
+    field.type === 'select' &&
+    field.options &&
+    field.options.length > 0
+  ) {
     const allowed = field.options;
-    if (!field.required) {
-      return z
-        .string()
-        .trim()
-        .optional()
-        .transform(v => (v === '' ? undefined : v))
-        .refine(
-          v => !v || allowed.includes(v),
-          `${field.label} must be one of: ${allowed.join(', ')}`
-        );
-    }
-    return str.refine(
-      v => allowed.includes(v),
+    finalSchema = finalSchema.refine(
+      val => typeof val === 'string' && allowed.includes(val),
       `${field.label} must be one of: ${allowed.join(', ')}`
     );
-  }
-
-  if (field.pattern) {
-    try {
-      const regex = new RegExp(field.pattern);
-      if (!field.required) {
-        return z
-          .string()
-          .trim()
-          .optional()
-          .transform(v => (v === '' ? undefined : v))
-          .refine(v => !v || regex.test(v), `${field.label} format is invalid`);
-      }
-      return str.regex(regex, `${field.label} format is invalid`);
-    } catch {
-      // Ignore malformed admin regex; fall back to standard string check
-    }
+  } else if (field.type === 'email') {
+    finalSchema = finalSchema.transform(val =>
+      typeof val === 'string' ? val.toLowerCase() : val
+    );
   }
 
   if (!field.required) {
-    return z
-      .string()
-      .trim()
-      .optional()
-      .transform(v => (v === '' ? undefined : v));
+    return z.preprocess(
+      val =>
+        val === undefined || (typeof val === 'string' && val.trim() === '')
+          ? undefined
+          : val,
+      finalSchema.optional()
+    );
   }
 
-  return str;
+  return finalSchema;
 }
 
 function validateFieldGroup(
@@ -325,7 +358,7 @@ export function validateDynamicRegistration(params: {
   maxTeamSize: number;
   formConfig: EventFormConfig;
   body: Record<string, unknown>;
-  fallbackLeader?: { name?: string | null; email: string };
+  fallbackLeader?: { name?: string | null; email: string; phone?: string };
   editContext?: {
     existingResponses: Record<string, unknown>;
     existingTeamName: string | null;
@@ -369,7 +402,9 @@ export function validateDynamicRegistration(params: {
   }
 
   const leaderPhoneRaw =
-    typeof body.leaderPhone === 'string' ? body.leaderPhone.trim() : '';
+    typeof body.leaderPhone === 'string'
+      ? body.leaderPhone.trim()
+      : (fallbackLeader?.phone?.trim() ?? '');
   if (!/^\d{10}$/.test(leaderPhoneRaw)) {
     issues.push({
       field: 'leaderPhone',
@@ -409,7 +444,7 @@ export function validateDynamicRegistration(params: {
         const previous = editContext.existingResponses[field.key];
         if (
           incoming !== undefined &&
-          JSON.stringify(incoming) !== JSON.stringify(previous)
+          !areFieldValuesEqual(field, incoming, previous)
         ) {
           issues.push({
             field: `responses.${field.key}`,
@@ -457,49 +492,59 @@ export function validateDynamicRegistration(params: {
         field: 'teamMembers',
         message: `Team can have at most ${maxTeamSize} member(s) including the leader`,
       });
-    }
-
-    rawMembers.forEach((member, idx) => {
-      const rawMember =
+    } else {
+      const normalizedMembers = rawMembers.map(member =>
         member && typeof member === 'object' && !Array.isArray(member)
           ? (member as Record<string, unknown>)
-          : {};
-      const existingMember = editContext?.existingTeamMembers[idx];
-      const memberInput = { ...rawMember };
+          : {}
+      );
 
-      if (editContext && existingMember) {
-        for (const field of formConfig.memberFields) {
-          if (field.editable === false) {
-            const incoming = rawMember[field.key];
-            const previous = existingMember[field.key];
-            if (
-              incoming !== undefined &&
-              JSON.stringify(incoming) !== JSON.stringify(previous)
-            ) {
-              issues.push({
-                field: `teamMembers.${idx}.${field.key}`,
-                message: `${field.label} cannot be modified after registration`,
-              });
-            }
-            if (previous !== undefined) {
-              memberInput[field.key] = previous;
+      const matchedExisting = editContext
+        ? matchExistingMembers(
+            normalizedMembers,
+            editContext.existingTeamMembers,
+            formConfig.memberFields
+          )
+        : [];
+
+      normalizedMembers.forEach((rawMember, idx) => {
+        const existingMember = matchedExisting[idx];
+        const memberInput = { ...rawMember };
+
+        if (editContext && existingMember) {
+          for (const field of formConfig.memberFields) {
+            if (field.editable === false) {
+              const incoming = rawMember[field.key];
+              const previous = existingMember[field.key];
+              if (
+                incoming !== undefined &&
+                !areFieldValuesEqual(field, incoming, previous)
+              ) {
+                issues.push({
+                  field: `teamMembers.${idx}.${field.key}`,
+                  message: `${field.label} cannot be modified after registration`,
+                });
+              }
+              if (previous !== undefined) {
+                memberInput[field.key] = previous;
+              }
             }
           }
         }
-      }
 
-      const memberRes = validateFieldGroup(
-        formConfig.memberFields,
-        memberInput,
-        `teamMembers.${idx}`,
-        responseValidation.data
-      );
-      issues.push(...memberRes.issues);
-      sanitizedMembers.push(memberRes.data);
-    });
+        const memberRes = validateFieldGroup(
+          formConfig.memberFields,
+          memberInput,
+          `teamMembers.${idx}`,
+          responseValidation.data
+        );
+        issues.push(...memberRes.issues);
+        sanitizedMembers.push(memberRes.data);
+      });
+    }
   }
 
-  // Intra-team duplicate phone check
+  // Intra-team duplicate phone & email checks (skip if team size already exceeded maxTeamSize)
   const seenPhones = new Set<string>();
   if (leaderPhoneRaw) seenPhones.add(leaderPhoneRaw);
 
@@ -555,6 +600,125 @@ export function validateDynamicRegistration(params: {
       teamMembers: sanitizedMembers,
     },
   };
+}
+
+function normalizeComparableValue(
+  field: FormFieldConfig,
+  value: unknown
+): unknown {
+  if (value === undefined || value === null) return undefined;
+
+  if (field.type === 'number') {
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? value : value;
+    }
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed === '') return undefined;
+      const num = Number(trimmed);
+      return Number.isFinite(num) ? num : trimmed;
+    }
+    return value;
+  }
+
+  if (field.type === 'checkbox') {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed === '') return undefined;
+    return field.type === 'email' ? trimmed.toLowerCase() : trimmed;
+  }
+
+  return value;
+}
+
+function areFieldValuesEqual(
+  field: FormFieldConfig,
+  incoming: unknown,
+  previous: unknown
+): boolean {
+  const normIncoming = normalizeComparableValue(field, incoming);
+  const normPrevious = normalizeComparableValue(field, previous);
+  return JSON.stringify(normIncoming) === JSON.stringify(normPrevious);
+}
+
+function matchExistingMembers(
+  incomingMembers: Array<Record<string, unknown>>,
+  existingMembers: Array<Record<string, unknown>>,
+  memberFields: FormFieldConfig[]
+): Array<Record<string, unknown> | undefined> {
+  const matched: Array<Record<string, unknown> | undefined> = new Array(
+    incomingMembers.length
+  ).fill(undefined);
+  const usedExistingIndices = new Set<number>();
+
+  const getPhone = (m: Record<string, unknown>) =>
+    getConfiguredMemberValue(m, memberFields, 'tel', ['phone', 'memberPhone']);
+  const getEmail = (m: Record<string, unknown>) =>
+    getConfiguredMemberValue(m, memberFields, 'email', [
+      'email',
+      'memberEmail',
+    ]).toLowerCase();
+  const getName = (m: Record<string, unknown>) => {
+    const nameField =
+      memberFields.find(f => ['name', 'memberName'].includes(f.key)) ??
+      memberFields.find(f => /name/i.test(f.label));
+    const val = nameField ? m[nameField.key] : undefined;
+    return typeof val === 'string' ? val.trim().toLowerCase() : '';
+  };
+
+  // Pass 1: match by phone
+  incomingMembers.forEach((inc, idx) => {
+    const phone = getPhone(inc);
+    if (!phone) return;
+    const foundIdx = existingMembers.findIndex(
+      (ex, exIdx) => !usedExistingIndices.has(exIdx) && getPhone(ex) === phone
+    );
+    if (foundIdx !== -1) {
+      usedExistingIndices.add(foundIdx);
+      matched[idx] = existingMembers[foundIdx];
+    }
+  });
+
+  // Pass 2: match remaining by email
+  incomingMembers.forEach((inc, idx) => {
+    if (matched[idx]) return;
+    const email = getEmail(inc);
+    if (!email) return;
+    const foundIdx = existingMembers.findIndex(
+      (ex, exIdx) => !usedExistingIndices.has(exIdx) && getEmail(ex) === email
+    );
+    if (foundIdx !== -1) {
+      usedExistingIndices.add(foundIdx);
+      matched[idx] = existingMembers[foundIdx];
+    }
+  });
+
+  // Pass 3: if memberFields has neither phone nor email, match remaining by name
+  const hasPhoneOrEmailField = memberFields.some(
+    f =>
+      f.type === 'tel' ||
+      f.type === 'email' ||
+      ['phone', 'memberPhone', 'email', 'memberEmail'].includes(f.key)
+  );
+  if (!hasPhoneOrEmailField) {
+    incomingMembers.forEach((inc, idx) => {
+      if (matched[idx]) return;
+      const name = getName(inc);
+      if (!name) return;
+      const foundIdx = existingMembers.findIndex(
+        (ex, exIdx) => !usedExistingIndices.has(exIdx) && getName(ex) === name
+      );
+      if (foundIdx !== -1) {
+        usedExistingIndices.add(foundIdx);
+        matched[idx] = existingMembers[foundIdx];
+      }
+    });
+  }
+
+  return matched;
 }
 
 function mergeLockedFields(

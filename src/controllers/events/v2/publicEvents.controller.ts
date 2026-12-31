@@ -176,7 +176,10 @@ export const registerForEvent = async (
         req.user.email.trim().toLowerCase()
     ) {
       return next(
-        new AppError('Leader email must match the authenticated account email', 400)
+        new AppError(
+          'Leader email must match the authenticated account email',
+          400
+        )
       );
     }
     body.leaderEmail = req.user.email.trim().toLowerCase();

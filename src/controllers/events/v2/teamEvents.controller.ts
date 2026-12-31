@@ -194,6 +194,7 @@ export const updateMyTeamRegistration = async (
       fallbackLeader: {
         name: existing.leaderName,
         email: existing.leaderEmail,
+        phone: existing.leaderPhone,
       },
       editContext: {
         existingResponses,

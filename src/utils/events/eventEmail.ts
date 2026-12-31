@@ -38,10 +38,10 @@ export function buildEventConfirmationEmail(params: {
 
   if (params.customHtmlTemplate?.trim()) {
     const html = params.customHtmlTemplate
-      .replace(/\{\{eventTitle\}\}/g, safeTitle)
-      .replace(/\{\{leaderName\}\}/g, safeLeader)
-      .replace(/\{\{teamName\}\}/g, safeTeam || safeLeader)
-      .replace(/\{\{whatsappLink\}\}/g, safeWhatsapp);
+      .replace(/\{\{eventTitle\}\}/g, () => safeTitle)
+      .replace(/\{\{leaderName\}\}/g, () => safeLeader)
+      .replace(/\{\{teamName\}\}/g, () => safeTeam || safeLeader)
+      .replace(/\{\{whatsappLink\}\}/g, () => safeWhatsapp);
 
     return { subject, text, html };
   }

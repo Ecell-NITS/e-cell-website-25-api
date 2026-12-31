@@ -36,6 +36,7 @@ export const protect = async (
       where: { id: decoded.id },
       select: {
         id: true,
+        name: true,
         email: true,
         role: true,
         createdAt: true,

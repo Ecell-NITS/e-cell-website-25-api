@@ -98,9 +98,5 @@ coverage/
 *.tgz
 *.zip
 
-# Documentation (keep the main README.md)
-*.md
-!README.md
-
 # Generated access logs
 access.log

@@ -1,8 +1,32 @@
 import { z } from 'zod';
 import {
+  isHttpUrl,
+  isSafeRegexPattern,
+  OBJECT_ID_REGEX,
   SUPPORTED_FIELD_TYPES,
   VISIBILITY_OPERATORS,
 } from '../../utils/events/formEngine';
+
+const httpUrlSchema = (label: string) =>
+  z
+    .string()
+    .trim()
+    .refine(isHttpUrl, `${label} must be a valid http or https URL`);
+
+const validDateStringSchema = (label: string) =>
+  z
+    .string()
+    .trim()
+    .refine(
+      val => !Number.isNaN(Date.parse(val)),
+      `${label} must be a valid date`
+    );
+
+const optionalDateInputSchema = (label: string) =>
+  z
+    .union([validDateStringSchema(label), z.literal('')])
+    .nullable()
+    .optional();
 
 const visibilityRuleSchema = z.object({
   dependsOn: z.string().min(1, 'dependsOn key is required'),
@@ -54,6 +78,16 @@ export const formFieldSchema = z
         path: ['maxLength'],
         message: 'maxLength must be >= minLength',
       });
+    }
+    if (field.pattern !== undefined && field.pattern !== '') {
+      const patternCheck = isSafeRegexPattern(field.pattern);
+      if (!patternCheck.safe) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pattern'],
+          message: patternCheck.reason ?? 'Unsafe regex pattern',
+        });
+      }
     }
     if (
       field.visibility?.operator === 'in' &&
@@ -155,7 +189,7 @@ export const updateTemplateSchema = z
 
 const otherDeadlineSchema = z.object({
   label: z.string().trim().min(1),
-  date: z.string().trim().min(1),
+  date: validDateStringSchema('Deadline date'),
 });
 
 export const createEventSchema = z
@@ -168,27 +202,13 @@ export const createEventSchema = z
       .optional(),
     tagline: z.string().trim().optional(),
     description: z.string().trim().min(10, 'Description is too short'),
-    posterUrl: z
-      .string()
-      .trim()
-      .url('Poster URL must be a valid URL')
-      .optional()
-      .or(z.literal('')),
+    posterUrl: httpUrlSchema('Poster URL').optional().or(z.literal('')),
     venue: z.string().trim().optional(),
-    eventDate: z
-      .string()
-      .datetime({ offset: true })
-      .optional()
-      .or(z.string().optional()),
-    registrationDeadline: z.string().optional(),
-    teamEditDeadline: z.string().optional(),
+    eventDate: optionalDateInputSchema('Event date'),
+    registrationDeadline: optionalDateInputSchema('Registration deadline'),
+    teamEditDeadline: optionalDateInputSchema('Team edit deadline'),
     otherDeadlines: z.array(otherDeadlineSchema).optional(),
-    whatsappLink: z
-      .string()
-      .trim()
-      .url('WhatsApp link must be a valid URL')
-      .optional()
-      .or(z.literal('')),
+    whatsappLink: httpUrlSchema('WhatsApp link').optional().or(z.literal('')),
     emailSubject: z.string().trim().optional(),
     emailHtmlTemplate: z.string().optional(),
     status: z.enum(['DRAFT', 'OPEN', 'CLOSED', 'ARCHIVED']).default('DRAFT'),
@@ -196,7 +216,11 @@ export const createEventSchema = z
     minTeamSize: z.number().int().min(1).optional(),
     maxTeamSize: z.number().int().min(1).max(20).optional(),
     allowTeamEdit: z.boolean().default(true),
-    templateId: z.string().trim().optional(),
+    templateId: z
+      .string()
+      .trim()
+      .regex(OBJECT_ID_REGEX, 'templateId must be a valid ObjectId')
+      .optional(),
     formConfig: formConfigSchema.optional(),
     saveAsTemplate: z.boolean().optional(),
     newTemplateName: z.string().trim().optional(),
@@ -234,22 +258,16 @@ export const updateEventSchema = z
     title: z.string().trim().min(2).optional(),
     tagline: z.string().trim().nullable().optional(),
     description: z.string().trim().min(10).optional(),
-    posterUrl: z
-      .string()
-      .trim()
-      .url('Poster URL must be a valid URL')
+    posterUrl: httpUrlSchema('Poster URL')
       .nullable()
       .optional()
       .or(z.literal('')),
     venue: z.string().trim().nullable().optional(),
-    eventDate: z.string().nullable().optional(),
-    registrationDeadline: z.string().nullable().optional(),
-    teamEditDeadline: z.string().nullable().optional(),
+    eventDate: optionalDateInputSchema('Event date'),
+    registrationDeadline: optionalDateInputSchema('Registration deadline'),
+    teamEditDeadline: optionalDateInputSchema('Team edit deadline'),
     otherDeadlines: z.array(otherDeadlineSchema).nullable().optional(),
-    whatsappLink: z
-      .string()
-      .trim()
-      .url('WhatsApp link must be a valid URL')
+    whatsappLink: httpUrlSchema('WhatsApp link')
       .nullable()
       .optional()
       .or(z.literal('')),

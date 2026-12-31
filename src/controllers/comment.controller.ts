@@ -47,12 +47,28 @@ export const createApiComment = async (
       return res.status(400).json({ message: 'postId is required' });
     }
 
+    if (!req.user) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
     const validatedData = createCommentSchema.parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { name: true, email: true, picture: true, userimg: true },
+    });
+
+    if (!user) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
 
     const comment = await prisma.comment.create({
       data: {
         postId: Id,
         ...validatedData,
+        commentAuthor: user.name?.trim() || user.email || 'E-Cell User',
+        commentPic: user.picture || user.userimg || '',
+        userId: req.user.id,
       },
     });
 

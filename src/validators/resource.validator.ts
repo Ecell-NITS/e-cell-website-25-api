@@ -1,59 +1,149 @@
 import { z } from 'zod';
 
+const httpOrHttpsUrl = (error: string) =>
+  z
+    .url({
+      protocol: /^https?$/,
+      error,
+    })
+    .pipe(z.string().max(2048, 'URL cannot exceed 2048 characters'));
+
+const isoDateTimeWithOffset = z.iso.datetime({
+  offset: true,
+  error: 'A valid ISO datetime is required',
+});
+
+const titleField = z
+  .string()
+  .trim()
+  .min(1, 'Title is required')
+  .max(150, 'Title cannot exceed 150 characters');
+
+const updateTitleField = z
+  .string()
+  .trim()
+  .min(1, 'Title cannot be empty')
+  .max(150, 'Title cannot exceed 150 characters');
+
+const descriptionField = z
+  .string()
+  .trim()
+  .max(5000, 'Description cannot exceed 5000 characters');
+
+const categoryField = z
+  .string()
+  .trim()
+  .max(100, 'Category cannot exceed 100 characters');
+
+const tagField = z
+  .string()
+  .trim()
+  .min(1, 'Tags cannot be empty')
+  .max(40, 'Each tag cannot exceed 40 characters');
+
+const tagsField = z
+  .array(tagField)
+  .max(20, 'A resource cannot have more than 20 tags');
+
+const shortNameField = z
+  .string()
+  .trim()
+  .max(120, 'This field cannot exceed 120 characters');
+
+const isbnField = z.string().trim().max(20, 'ISBN cannot exceed 20 characters');
+
+const publicationYearField = z
+  .number()
+  .int()
+  .min(1000, 'Publication year must be 1000 or later')
+  .max(
+    new Date().getFullYear() + 1,
+    `Publication year cannot be later than ${new Date().getFullYear() + 1}`
+  );
+
+const durationSecondsField = z
+  .number()
+  .int()
+  .min(1, 'Duration must be at least 1 second')
+  .max(86400, 'Duration cannot exceed 24 hours');
+
+const episodeNumberField = z
+  .number()
+  .int()
+  .min(1, 'Episode number must be positive')
+  .max(100000, 'Episode number cannot exceed 100000');
+
+const blogContentField = z
+  .string()
+  .trim()
+  .min(1, 'Blog content is required')
+  .max(200000, 'Blog content cannot exceed 200000 characters');
+
 const commonFields = {
-  title: z.string().trim().min(1, 'Title is required'),
-  description: z.string().trim().optional(),
-  thumbnailUrl: z.url({ error: 'Invalid Thumbnail URL' }).optional(),
-  category: z.string().trim().optional(),
-  tags: z.array(z.string().trim().min(1, 'Tags cannot be empty')).optional(),
-  scheduledAt: z.iso.datetime().optional(),
+  title: titleField,
+  description: descriptionField.optional(),
+  thumbnailUrl: httpOrHttpsUrl('Invalid Thumbnail URL').optional(),
+  category: categoryField.optional(),
+  tags: tagsField.optional(),
+  scheduledAt: isoDateTimeWithOffset.optional(),
 };
 
-const tagsQuerySchema = z
-  .string()
-  .transform(value => value.split(',').map(tag => tag.trim()))
-  .pipe(z.array(z.string().min(1, 'Tags cannot be empty')).min(1));
+const tagsQuerySchema = z.preprocess(
+  value => {
+    const values: unknown[] = Array.isArray(value) ? value : [value];
+
+    if (!values.every((item): item is string => typeof item === 'string')) {
+      return value;
+    }
+
+    return values.flatMap(item => item.split(','));
+  },
+  z
+    .array(tagField)
+    .min(1, 'At least one tag is required')
+    .max(20, 'A maximum of 20 tags can be queried')
+);
 
 const blogSchema = z.object({
   ...commonFields,
   type: z.literal('BLOG'),
-  content: z.string().trim().min(1, 'Blog content is required'),
-  url: z.url().optional(),
+  content: blogContentField,
+  url: httpOrHttpsUrl('Invalid BLOG URL').optional(),
 });
 
 const bookSchema = z.object({
   ...commonFields,
   type: z.literal('BOOK'),
-  url: z.url({ error: 'Invalid Book URL' }),
-  authorName: z.string().trim().optional(),
-  isbn: z.string().trim().optional(),
-  publisher: z.string().trim().optional(),
-  publicationYear: z.number().int().positive().optional(),
+  url: httpOrHttpsUrl('Invalid BOOK URL'),
+  authorName: shortNameField.optional(),
+  isbn: isbnField.optional(),
+  publisher: shortNameField.optional(),
+  publicationYear: publicationYearField.optional(),
 });
 
 const youtubeSchema = z.object({
   ...commonFields,
   type: z.literal('YOUTUBE'),
-  url: z.url({ error: 'Invalid Youtube URL' }),
-  channelName: z.string().trim().optional(),
-  durationSeconds: z.number().int().positive().optional(),
+  url: httpOrHttpsUrl('Invalid YOUTUBE URL'),
+  channelName: shortNameField.optional(),
+  durationSeconds: durationSecondsField.optional(),
 });
 
 const podcastSchema = z.object({
   ...commonFields,
   type: z.literal('PODCAST'),
-  url: z.url({ error: 'Invalid Podcast URL' }),
-  showName: z.string().trim().optional(),
-  hostName: z.string().trim().optional(),
-  episodeNumber: z.number().int().positive().optional(),
-  durationSeconds: z.number().int().positive().optional(),
+  url: httpOrHttpsUrl('Invalid PODCAST URL'),
+  showName: shortNameField.optional(),
+  hostName: shortNameField.optional(),
+  episodeNumber: episodeNumberField.optional(),
+  durationSeconds: durationSecondsField.optional(),
 });
 
 const instagramSchema = z.object({
   ...commonFields,
   type: z.literal('INSTAGRAM'),
-  url: z.url({ error: 'Invalid Instagram URL' }),
-  accountName: z.string().trim().optional(),
+  url: httpOrHttpsUrl('Invalid INSTAGRAM URL'),
+  accountName: shortNameField.optional(),
 });
 
 export const createResourceSchema = z.discriminatedUnion('type', [
@@ -65,11 +155,11 @@ export const createResourceSchema = z.discriminatedUnion('type', [
 ]);
 
 const commonUpdateFields = {
-  title: z.string().trim().min(1, 'Title cannot be empty').optional(),
-  description: z.string().trim().optional(),
-  thumbnailUrl: z.url({ error: 'Invalid Thumbnail URL' }).optional(),
-  category: z.string().trim().optional(),
-  tags: z.array(z.string().trim().min(1, 'Tags cannot be empty')).optional(),
+  title: updateTitleField.optional(),
+  description: descriptionField.nullable().optional(),
+  thumbnailUrl: httpOrHttpsUrl('Invalid Thumbnail URL').nullable().optional(),
+  category: categoryField.nullable().optional(),
+  tags: tagsField.optional(),
 };
 
 const validateNonEmptyUpdate = <T extends z.ZodRawShape>(
@@ -83,47 +173,47 @@ export const updateResourceSchemas = {
   BLOG: validateNonEmptyUpdate(
     z.object({
       ...commonUpdateFields,
-      content: z.string().trim().min(1).optional(),
-      url: z.url().optional(),
+      content: blogContentField.optional(),
+      url: httpOrHttpsUrl('Invalid Blog URL').nullable().optional(),
     })
   ),
 
   BOOK: validateNonEmptyUpdate(
     z.object({
       ...commonUpdateFields,
-      url: z.url().optional(),
-      authorName: z.string().trim().optional(),
-      isbn: z.string().trim().optional(),
-      publisher: z.string().trim().optional(),
-      publicationYear: z.number().int().positive().optional(),
+      url: httpOrHttpsUrl('Invalid Book URL').optional(),
+      authorName: shortNameField.nullable().optional(),
+      isbn: isbnField.nullable().optional(),
+      publisher: shortNameField.nullable().optional(),
+      publicationYear: publicationYearField.nullable().optional(),
     })
   ),
 
   YOUTUBE: validateNonEmptyUpdate(
     z.object({
       ...commonUpdateFields,
-      url: z.url().optional(),
-      channelName: z.string().trim().optional(),
-      durationSeconds: z.number().int().positive().optional(),
+      url: httpOrHttpsUrl('Invalid Youtube URL').optional(),
+      channelName: shortNameField.nullable().optional(),
+      durationSeconds: durationSecondsField.nullable().optional(),
     })
   ),
 
   PODCAST: validateNonEmptyUpdate(
     z.object({
       ...commonUpdateFields,
-      url: z.url().optional(),
-      showName: z.string().trim().optional(),
-      hostName: z.string().trim().optional(),
-      episodeNumber: z.number().int().positive().optional(),
-      durationSeconds: z.number().int().positive().optional(),
+      url: httpOrHttpsUrl('Invalid Podcast URL').optional(),
+      showName: shortNameField.nullable().optional(),
+      hostName: shortNameField.nullable().optional(),
+      episodeNumber: episodeNumberField.nullable().optional(),
+      durationSeconds: durationSecondsField.nullable().optional(),
     })
   ),
 
   INSTAGRAM: validateNonEmptyUpdate(
     z.object({
       ...commonUpdateFields,
-      url: z.url().optional(),
-      accountName: z.string().trim().optional(),
+      url: httpOrHttpsUrl('Invalid Instagram URL').optional(),
+      accountName: shortNameField.nullable().optional(),
     })
   ),
 };
@@ -131,11 +221,11 @@ export const updateResourceSchemas = {
 export const publicResourceQuerySchema = z.object({
   type: z.enum(['BLOG', 'BOOK', 'YOUTUBE', 'PODCAST', 'INSTAGRAM']).optional(),
 
-  category: z.string().trim().min(1).optional(),
+  category: categoryField.min(1).optional(),
 
   tags: tagsQuerySchema.optional(),
 
-  search: z.string().trim().min(1).optional(),
+  search: z.string().trim().min(1).max(150).optional(),
 
   featured: z.enum(['true', 'false']).optional(),
 
@@ -162,48 +252,61 @@ export const updateResourceFeaturedSchema = z.object({
 });
 
 export const scheduleResourceSchema = z.object({
-  scheduledAt: z.iso.datetime({
-    error: 'A valid ISO datetime is required',
-  }),
+  scheduledAt: isoDateTimeWithOffset,
 });
 
-export const adminResourceQuerySchema = z
-  .object({
-    type: z
-      .enum(['BLOG', 'BOOK', 'YOUTUBE', 'PODCAST', 'INSTAGRAM'])
-      .optional(),
+export const adminResourceQuerySchema = z.object({
+  type: z.enum(['BLOG', 'BOOK', 'YOUTUBE', 'PODCAST', 'INSTAGRAM']).optional(),
 
-    status: z
-      .enum(['DRAFT', 'PUBLISHED', 'UNPUBLISHED', 'SCHEDULED'])
-      .optional(),
+  status: z.enum(['DRAFT', 'PUBLISHED', 'UNPUBLISHED', 'SCHEDULED']).optional(),
 
-    category: z.string().trim().min(1).optional(),
+  category: categoryField.min(1).optional(),
 
-    tags: tagsQuerySchema.optional(),
+  tags: tagsQuerySchema.optional(),
 
-    search: z.string().trim().min(1).optional(),
+  search: z.string().trim().min(1).max(150).optional(),
 
-    featured: z.enum(['true', 'false']).optional(),
+  featured: z.enum(['true', 'false']).optional(),
 
-    page: z
-      .string()
-      .regex(/^[1-9]\d*$/, 'Page must be a positive integer')
-      .default('1'),
+  page: z
+    .string()
+    .regex(/^[1-9]\d*$/, 'Page must be a positive integer')
+    .refine(value => Number(value) <= 1_000_000, {
+      message: 'Page cannot exceed 1000000',
+    })
+    .default('1'),
 
-    limit: z
-      .string()
-      .regex(/^[1-9]\d*$/, 'Limit must be a positive integer')
-      .refine(value => Number(value) <= 100, {
-        message: 'Limit cannot exceed 100',
-      })
-      .default('10'),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d*$/, 'Limit must be a positive integer')
+    .refine(value => Number(value) <= 100, {
+      message: 'Limit cannot exceed 100',
+    })
+    .default('10'),
 
-    sortBy: z
-      .enum(['createdAt', 'updatedAt', 'publishedAt', 'title'])
-      .default('createdAt'),
+  sortBy: z
+    .enum(['createdAt', 'updatedAt', 'publishedAt', 'title'])
+    .default('createdAt'),
 
-    order: z.enum(['asc', 'desc']).default('desc'),
-  })
-  .strict();
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export const trashResourceQuerySchema = z.object({
+  page: z
+    .string()
+    .regex(/^[1-9]\d*$/, 'Page must be a positive integer')
+    .refine(value => Number(value) <= 1_000_000, {
+      message: 'Page cannot exceed 1000000',
+    })
+    .default('1'),
+
+  limit: z
+    .string()
+    .regex(/^[1-9]\d*$/, 'Limit must be a positive integer')
+    .refine(value => Number(value) <= 100, {
+      message: 'Limit cannot exceed 100',
+    })
+    .default('10'),
+});
 
 export type CreateResourceInput = z.infer<typeof createResourceSchema>;

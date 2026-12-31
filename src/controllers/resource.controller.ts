@@ -8,17 +8,19 @@ import {
   scheduleResourceSchema,
   publicResourceQuerySchema,
   adminResourceQuerySchema,
+  trashResourceQuerySchema,
 } from '../validators/resource.validator';
 
 import type { Prisma } from '@prisma/client';
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const publicResourceSelect = {
+const publicResourceListSelect = {
   id: true,
   title: true,
   description: true,
   type: true,
   url: true,
-  content: true,
   thumbnailUrl: true,
 
   category: true,
@@ -46,6 +48,52 @@ const publicResourceSelect = {
   isFeatured: true,
   publishedAt: true,
   createdAt: true,
+};
+
+const publicResourceSelect = {
+  ...publicResourceListSelect,
+  content: true,
+};
+
+const adminResourceListSelect = {
+  id: true,
+  title: true,
+  description: true,
+  type: true,
+  url: true,
+  thumbnailUrl: true,
+
+  category: true,
+  tags: true,
+
+  // Book
+  authorName: true,
+  isbn: true,
+  publisher: true,
+  publicationYear: true,
+
+  // YouTube
+  channelName: true,
+
+  // Podcast
+  showName: true,
+  hostName: true,
+  episodeNumber: true,
+  durationSeconds: true,
+
+  // Instagram
+  accountName: true,
+
+  // Administration
+  isFeatured: true,
+  status: true,
+  createdById: true,
+  createdAt: true,
+  updatedAt: true,
+  publishedAt: true,
+  scheduledAt: true,
+  isDeleted: true,
+  deletedAt: true,
 };
 
 export const createResource = async (
@@ -102,6 +150,7 @@ export const createResource = async (
         status,
         scheduledAt,
         isFeatured: false,
+        tagsNormalized: (data.tags ?? []).map(tag => tag.trim().toLowerCase()),
       },
     });
 
@@ -155,10 +204,12 @@ export const getResources = async (
     // 3. Build type-safe Prisma filters
     const where: Prisma.ResourceWhereInput = {
       isDeleted: false,
-      ...(tags && { tags: { hasSome: tags } }),
+      ...(tags && {
+        tagsNormalized: { hasSome: tags.map(tag => tag.toLowerCase()) },
+      }),
       ...(type && { type }),
       ...(status && { status }),
-      ...(category && { category }),
+      ...(category && { category: { equals: category, mode: 'insensitive' } }),
 
       ...(featured !== undefined && {
         isFeatured: featured === 'true',
@@ -166,7 +217,7 @@ export const getResources = async (
 
       ...(search && {
         title: {
-          contains: search,
+          contains: escapeRegex(search),
           mode: 'insensitive',
         },
       }),
@@ -181,6 +232,7 @@ export const getResources = async (
     const [resources, total] = await Promise.all([
       prisma.resource.findMany({
         where,
+        select: adminResourceListSelect,
         skip: (pageNumber - 1) * limitNumber,
         take: limitNumber,
         orderBy,
@@ -211,11 +263,21 @@ export const getDeletedResources = async (
   next: NextFunction
 ) => {
   try {
-    const pageNumber = Math.max(1, Number(req.query.page) || 1);
-    const limitNumber = Math.min(
-      100,
-      Math.max(1, Number(req.query.limit) || 10)
-    );
+    // Validate trash query parameters
+    const parsedQuery = trashResourceQuerySchema.safeParse(req.query);
+
+    if (!parsedQuery.success) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid query parameters',
+        errors: parsedQuery.error.issues,
+      });
+    }
+
+    const { page, limit } = parsedQuery.data;
+
+    const pageNumber = Number(page);
+    const limitNumber = Number(limit);
 
     const where: Prisma.ResourceWhereInput = {
       isDeleted: true,
@@ -224,6 +286,7 @@ export const getDeletedResources = async (
     const [resources, total] = await Promise.all([
       prisma.resource.findMany({
         where,
+        select: adminResourceListSelect,
         skip: (pageNumber - 1) * limitNumber,
         take: limitNumber,
         orderBy: {
@@ -326,13 +389,22 @@ export const updateResource = async (
       });
     }
 
+    const updateData = {
+      ...parsedData.data,
+      ...(parsedData.data.tags !== undefined && {
+        tagsNormalized: parsedData.data.tags.map(tag =>
+          tag.trim().toLowerCase()
+        ),
+      }),
+    };
+
     // 5. Atomically update only if the resource is not deleted
     const result = await prisma.resource.updateMany({
       where: {
         id,
         isDeleted: false,
       },
-      data: parsedData.data,
+      data: updateData,
     });
 
     // 6. Handle concurrent deletion
@@ -403,8 +475,15 @@ export const updateResourceStatus = async (
       },
       data: {
         status: newStatus,
-        publishedAt: newStatus === 'PUBLISHED' ? new Date() : null,
+        publishedAt:
+          newStatus === 'PUBLISHED'
+            ? (existingResource.publishedAt ?? new Date())
+            : existingResource.publishedAt,
         scheduledAt: null,
+        isFeatured:
+          newStatus === 'PUBLISHED' && existingResource.status === 'PUBLISHED'
+            ? existingResource.isFeatured
+            : false,
       },
     });
 
@@ -454,6 +533,8 @@ export const updateResourceFeatured = async (
       });
     }
 
+    const { isFeatured } = parsedData.data;
+
     const existingResource = await prisma.resource.findUnique({
       where: { id },
     });
@@ -465,20 +546,32 @@ export const updateResourceFeatured = async (
       });
     }
 
+    if (isFeatured && existingResource.status !== 'PUBLISHED') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only published resources can be featured',
+      });
+    }
+
+    const where: Prisma.ResourceWhereInput = {
+      id,
+      isDeleted: false,
+      ...(isFeatured ? { status: 'PUBLISHED' } : {}),
+    };
+
     const result = await prisma.resource.updateMany({
-      where: {
-        id,
-        isDeleted: false,
-      },
+      where,
       data: {
-        isFeatured: parsedData.data.isFeatured,
+        isFeatured,
       },
     });
 
     if (result.count === 0) {
-      return res.status(404).json({
+      return res.status(isFeatured ? 409 : 404).json({
         success: false,
-        message: 'Resource not found or has been deleted',
+        message: isFeatured
+          ? 'Resource status changed. Only published resources can be featured.'
+          : 'Resource not found or has been deleted',
       });
     }
 
@@ -488,7 +581,7 @@ export const updateResourceFeatured = async (
 
     return res.status(200).json({
       success: true,
-      message: parsedData.data.isFeatured
+      message: isFeatured
         ? 'Resource featured successfully'
         : 'Resource removed from featured resources',
       resource: updatedResource,
@@ -586,6 +679,10 @@ export const restoreResource = async (
       data: {
         isDeleted: false,
         deletedAt: null,
+        status: 'DRAFT',
+        isFeatured: false,
+        scheduledAt: null,
+        publishedAt: null,
       },
     });
 
@@ -640,8 +737,10 @@ export const getPublicResources = async (
       isDeleted: false,
 
       ...(type && { type }),
-      ...(tags && { tags: { hasSome: tags } }),
-      ...(category && { category }),
+      ...(tags && {
+        tagsNormalized: { hasSome: tags.map(tag => tag.toLowerCase()) },
+      }),
+      ...(category && { category: { equals: category, mode: 'insensitive' } }),
 
       ...(featured !== undefined && {
         isFeatured: featured === 'true',
@@ -649,7 +748,7 @@ export const getPublicResources = async (
 
       ...(search && {
         title: {
-          contains: search,
+          contains: escapeRegex(search),
           mode: 'insensitive',
         },
       }),
@@ -659,7 +758,7 @@ export const getPublicResources = async (
     const [resources, total] = await Promise.all([
       prisma.resource.findMany({
         where,
-        select: publicResourceSelect,
+        select: publicResourceListSelect,
         skip: (pageNumber - 1) * limitNumber,
         take: limitNumber,
         orderBy: {
@@ -795,7 +894,6 @@ export const scheduleResource = async (
       data: {
         status: 'SCHEDULED',
         scheduledAt,
-        publishedAt: null,
       },
     });
 
@@ -862,7 +960,6 @@ export const cancelResourceSchedule = async (
       data: {
         status: 'DRAFT',
         scheduledAt: null,
-        publishedAt: null,
       },
     });
 

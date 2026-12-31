@@ -25,6 +25,10 @@ import recruitmentRoutes from './routes/recruitment.routes';
 
 const app = express();
 
+if (env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 // ── Security ──
 app.use(helmet());
 
@@ -48,12 +52,17 @@ app.use(
 );
 
 // ── Body parsing ──
-app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
 // ── Health check (used by Render & keep-alive ping) ──
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/version', (_req, res) => res.json({ version: '1.0.0' }));
+
+// ── Resource API: Larger JSON payload limit ──
+app.use('/api/resource', express.json({ limit: '1mb' }), resourceRoutes);
+
+// ── Default JSON limit for remaining APIs ──
+app.use(express.json({ limit: '10kb' }));
 
 // ── Routes ──
 app.use('/api/auth', authRoutes);
@@ -63,7 +72,6 @@ app.use('/api/query', queryRoutes);
 app.use('/api/newsletter', newsletterRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/blog', blogRoutes);
-app.use('/api/resource', resourceRoutes);
 app.use('/api/comment', commentRoutes);
 
 // Events

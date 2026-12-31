@@ -148,6 +148,7 @@ model Resource {
   // Organisation
   category String?
   tags     String[] @default([])
+  tagsNormalized String[] @default([])
 
   // Book information
   authorName      String?
@@ -185,6 +186,7 @@ model Resource {
   @@index([isFeatured, status])
   @@index([createdAt])
   @@index([isDeleted, status])
+  @@index([status, isDeleted, scheduledAt])
 }
 
 model Comment {

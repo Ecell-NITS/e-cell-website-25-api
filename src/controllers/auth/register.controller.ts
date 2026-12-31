@@ -103,15 +103,8 @@ export const register = async (
     }
 
     // Secure comparison
-    const otpBuffer = Buffer.from(data.otp, 'utf8');
-    const storedBuffer = Buffer.from(otpRecord.otp, 'utf8');
-
-    if (
-      otpBuffer.length !== storedBuffer.length ||
-      !crypto.timingSafeEqual(otpBuffer, storedBuffer)
-    ) {
-      throw new AppError('Invalid OTP', 400);
-    }
+    const otpBuffer = Buffer.from(req.body.otp ?? '');
+    const storedBuffer = Buffer.from(otpRecord.otp);
 
     // Timing safe check
     if (

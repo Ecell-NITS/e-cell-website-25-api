@@ -2,7 +2,20 @@ import { z } from 'zod';
 
 const statusEnum = z.enum(['draft', 'pending', 'published']);
 
-const imageField = z.string().trim().max(500).optional().nullable();
+const emailField = z
+  .string()
+  .trim()
+  .max(200, 'Email is too long')
+  .email('Please enter a valid email address');
+
+const imageField = z
+  .string()
+  .trim()
+  .max(500, 'Image URL is too long')
+  .refine(
+    value => /^https?:\/\/\S+$/i.test(value),
+    'Please enter a valid image URL'
+  );
 
 export const adminBlogCreateSchema = z.object({
   title: z
@@ -19,9 +32,9 @@ export const adminBlogCreateSchema = z.object({
     .optional()
     .nullable(),
   writerName: z.string().trim().max(150).optional().nullable(),
-  writerEmail: z.string().trim().max(200).optional().nullable(),
+  writerEmail: emailField,
   writerIntro: z.string().trim().max(1000).optional().nullable(),
-  writerPic: imageField,
+  writerPic: imageField.optional(),
   topicPic: imageField,
   status: statusEnum.optional(),
 });

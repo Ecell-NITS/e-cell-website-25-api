@@ -1,9 +1,11 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import prisma from '../utils/prisma';
 import { createBlogSchema } from '../validators/blog.validators';
 import { createApiBlogSchema } from '../validators/blog.validators';
 import { sendEmail } from '../utils/email';
 import { env } from '../config/env';
+import { isObjectId } from '../utils/params';
 
 const buildBlogNotificationHtml = (
   title: string,
@@ -74,30 +76,35 @@ export const createBlog = async (req: Request, res: Response) => {
       },
     });
 
-    // Send notification email to admin
-    try {
-      await sendEmail({
-        email: 'ecell@nits.ac.in', // Admin email
-        subject: `New Blog Pending Review: ${blog.title}`,
-        message: `A new blog "${blog.title}" by ${authorName} (${authorEmail}) has been submitted and needs verification.`,
-        html: buildBlogNotificationHtml(
-          blog.title ?? 'Untitled',
-          authorName,
-          authorEmail,
-          blog.intro ??
-            blog.content?.replace(/<[^>]*>/g, '').slice(0, 200) ??
-            ''
-        ),
-      });
-    } catch (emailErr) {
+    // Send the admin notification in the background so the author does not
+    // wait for the mail provider. A mail error is logged and never fails the
+    // saved blog.
+    void sendEmail({
+      email: 'ecell@nits.ac.in', // Admin email
+      subject: `New Blog Pending Review: ${blog.title}`,
+      message: `A new blog "${blog.title}" by ${authorName} (${authorEmail}) has been submitted and needs verification.`,
+      html: buildBlogNotificationHtml(
+        blog.title ?? 'Untitled',
+        authorName,
+        authorEmail,
+        blog.intro ?? blog.content?.replace(/<[^>]*>/g, '').slice(0, 200) ?? ''
+      ),
+    }).catch(emailErr => {
       console.error('Failed to send blog notification email:', emailErr);
-    }
+    });
 
     return res.status(201).json({
       message: 'Blog created successfully and sent for review',
       data: blog,
     });
   } catch (error) {
+    if (error instanceof Error && error.name === 'ZodError') {
+      return res.status(400).json({
+        message:
+          (error as Error & { errors?: { message: string }[] }).errors?.[0]
+            ?.message ?? 'Invalid blog data',
+      });
+    }
     console.error('Blog creation error:', error);
     return res.status(500).json({
       message: error instanceof Error ? error.message : 'Internal server error',
@@ -288,6 +295,9 @@ export const getBlogById = async (req: Request, res: Response) => {
   if (!blogId || Array.isArray(blogId)) {
     return res.status(400).json({ error: 'Invalid blog ID.' });
   }
+  if (!isObjectId(blogId)) {
+    return res.status(404).json({ error: 'Blog not found.' });
+  }
   try {
     const blog = await prisma.blog.findUnique({ where: { id: blogId } });
     if (blog) res.status(200).json(blog);
@@ -310,6 +320,9 @@ export const getDraftBlog = async (req: Request, res: Response) => {
   const { blogId } = req.params;
   if (!blogId || Array.isArray(blogId)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
+  }
+  if (!isObjectId(blogId)) {
+    return res.status(404).json({ error: 'Blog not found.' });
   }
 
   const userId = req.user?.id;
@@ -348,8 +361,16 @@ export const getBlogBySlug = async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Invalid slug.' });
   }
   try {
-    const blogs = await prisma.blog.findMany();
-    const blog = blogs.find(b => toSlug(b.title ?? '') === slug);
+    // Load only id and title to find the match, then load the full blog once.
+    // This avoids reading every blog body from the database.
+    const light = await prisma.blog.findMany({
+      select: { id: true, title: true },
+    });
+    const match = light.find(b => toSlug(b.title ?? '') === slug);
+    if (!match) {
+      return res.status(404).json({ error: 'Blog not found.' });
+    }
+    const blog = await prisma.blog.findUnique({ where: { id: match.id } });
     if (blog) res.status(200).json(blog);
     else res.status(404).json({ error: 'Blog not found.' });
   } catch {
@@ -402,11 +423,12 @@ export const publishBlog = async (req: Request, res: Response) => {
   if (!Id || Array.isArray(Id)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
   }
+  if (!isObjectId(Id)) {
+    return res.status(404).json({ error: 'Blog not found.' });
+  }
 
   try {
-    const blog = await prisma.blog.findUnique({ where: { id: Id } });
-    if (!blog) return res.status(404).json({ error: 'Blog not found.' });
-
+    // One write replaces the old read-then-write pair.
     const updated = await prisma.blog.update({
       where: { id: Id },
       data: { isAccepted: true, status: 'published' },
@@ -414,7 +436,13 @@ export const publishBlog = async (req: Request, res: Response) => {
     res
       .status(200)
       .json({ message: 'Blog approved successfully.', blog: updated });
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return res.status(404).json({ error: 'Blog not found.' });
+    }
     res.status(500).json({ error: 'Failed to approve blog.' });
   }
 };
@@ -425,14 +453,21 @@ export const deleteBlog = async (req: Request, res: Response) => {
   if (!blogId || Array.isArray(blogId)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
   }
+  if (!isObjectId(blogId)) {
+    return res.status(404).json({ error: 'Blog not found.' });
+  }
 
   try {
-    const blog = await prisma.blog.findUnique({ where: { id: blogId } });
-    if (!blog) return res.status(404).json({ error: 'Blog not found.' });
-
+    // One delete replaces the old read-then-delete pair.
     await prisma.blog.delete({ where: { id: blogId } });
     res.status(200).json({ message: 'Deleted successfully.' });
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return res.status(404).json({ error: 'Blog not found.' });
+    }
     res.status(500).json({ error: 'Failed to delete.' });
   }
 };
@@ -444,13 +479,22 @@ export const editBlog = async (req: Request, res: Response) => {
   if (!blogId || Array.isArray(blogId)) {
     return res.status(400).json({ error: 'Invalid Blog ID.' });
   }
+  if (!isObjectId(blogId)) {
+    return res.status(404).json({ error: 'Blog not found.' });
+  }
   try {
     const updated = await prisma.blog.update({
       where: { id: blogId },
       data: { ...data, timeStamp: data.timestamp },
     });
     res.status(200).json({ message: 'Updated successfully.', blog: updated });
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return res.status(404).json({ error: 'Blog not found.' });
+    }
     res.status(500).json({ error: 'Failed to update.' });
   }
 };
@@ -460,6 +504,9 @@ export const toggleLike = async (req: Request, res: Response) => {
   const { blogId } = req.params;
   if (!blogId || Array.isArray(blogId)) {
     return res.status(400).json({ error: 'Invalid blog ID.' });
+  }
+  if (!isObjectId(blogId)) {
+    return res.status(404).json({ error: 'Blog not found.' });
   }
 
   const userId = req.user?.id;

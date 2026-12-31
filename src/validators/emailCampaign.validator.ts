@@ -1,7 +1,48 @@
 import { z } from 'zod';
 import { isDepartment } from '../services/departments';
+import { AUDIENCE_SOURCES, EVENT_KEYS } from '../services/audienceService';
 
 const stringList = z.array(z.string().trim().max(200)).max(100).optional();
+
+const ROLE_VALUES = ['CLIENT', 'ADMIN', 'SUPERADMIN'] as const;
+
+const sourceList = z
+  .array(
+    z
+      .string()
+      .trim()
+      .refine(
+        (value): value is (typeof AUDIENCE_SOURCES)[number] =>
+          (AUDIENCE_SOURCES as readonly string[]).includes(value),
+        'Source must be from the list'
+      )
+  )
+  .max(100)
+  .optional();
+
+const roleList = z
+  .array(
+    z
+      .string()
+      .trim()
+      .refine(
+        (value): value is (typeof ROLE_VALUES)[number] =>
+          (ROLE_VALUES as readonly string[]).includes(value),
+        'Role must be CLIENT, ADMIN or SUPERADMIN'
+      )
+  )
+  .max(100)
+  .optional();
+
+const eventField = z
+  .string()
+  .trim()
+  .refine(
+    (value): value is (typeof EVENT_KEYS)[number] =>
+      (EVENT_KEYS as readonly string[]).includes(value),
+    'Event must be from the list'
+  )
+  .optional();
 
 const departmentList = z
   .array(
@@ -21,15 +62,15 @@ const departmentList = z
  * Only the known segment keys are allowed. Unknown keys give a 400 error.
  */
 export const audienceSegmentSchema = z.strictObject({
-  sources: stringList,
-  roles: stringList,
+  sources: sourceList,
+  roles: roleList,
   emailDomains: stringList,
   recruitmentType: z.string().trim().max(50).optional(),
   recruitmentStatus: z.string().trim().max(50).optional(),
   techDomain: z.string().trim().max(50).optional(),
   teams: stringList,
   departments: departmentList,
-  event: z.string().trim().max(50).optional(),
+  event: eventField,
   search: z.string().trim().max(200).optional(),
 });
 

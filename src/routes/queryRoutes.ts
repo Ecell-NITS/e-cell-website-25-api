@@ -46,7 +46,7 @@ router.post('/send', publicLimiter, sendQuery);
  * /api/query:
  *   get:
  *     tags: [Query]
- *     summary: List all contact messages (ADMIN or SUPERADMIN)
+ *     summary: List all contact messages (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Queries, newest first }
@@ -59,7 +59,7 @@ router.get('/', verifyToken, requireRole(Role.SUPERADMIN), getQueries);
  * /api/query/unread-count:
  *   get:
  *     tags: [Query]
- *     summary: Count unread contact messages (ADMIN or SUPERADMIN)
+ *     summary: Count unread contact messages (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: "{ count: number }" }
@@ -77,7 +77,7 @@ router.get(
  * /api/query/{id}:
  *   get:
  *     tags: [Query]
- *     summary: Read one contact message (ADMIN or SUPERADMIN)
+ *     summary: Read one contact message (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id
@@ -95,7 +95,7 @@ router.get('/:id', verifyToken, requireRole(Role.SUPERADMIN), getQueryById);
  * /api/query/{id}/read:
  *   patch:
  *     tags: [Query]
- *     summary: Mark a message as read (ADMIN or SUPERADMIN)
+ *     summary: Mark a message as read (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id
@@ -112,7 +112,7 @@ router.patch('/:id/read', verifyToken, requireRole(Role.SUPERADMIN), markRead);
  * /api/query/{id}/unread:
  *   patch:
  *     tags: [Query]
- *     summary: Mark a message as unread (ADMIN or SUPERADMIN)
+ *     summary: Mark a message as unread (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id
@@ -134,7 +134,7 @@ router.patch(
  * /api/query/{id}:
  *   delete:
  *     tags: [Query]
- *     summary: Delete a contact message (ADMIN or SUPERADMIN)
+ *     summary: Delete a contact message (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id

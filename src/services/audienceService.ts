@@ -160,6 +160,17 @@ const uniqueLower = (values: string[]): string[] => [
   ...new Set(values.map(v => v.toLowerCase())),
 ];
 
+/**
+ * Compare team names in one form. "Marketing Team" and "Marketing" are the
+ * same team, and case or extra spaces do not matter.
+ */
+const canonicalTeamName = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\s+team$/, '');
+
 const resolveEventRecipients = async (
   eventKeys: string[],
   entries: Map<string, Entry>,
@@ -339,9 +350,9 @@ export const resolveAudience = async (
   const emailDomains = uniqueLower(listOf(segment.emailDomains)).map(d =>
     d.replace(/^@/, '')
   );
-  const teams = uniqueLower(
-    listOf(segment.teams).map(t => t.trim().replace(/\s+/g, ' '))
-  );
+  const teams = [
+    ...new Set(listOf(segment.teams).map(canonicalTeamName).filter(Boolean)),
+  ];
   const departments = listOf(segment.departments).map(d =>
     normaliseDepartment(d)
   );
@@ -384,10 +395,7 @@ export const resolveAudience = async (
     for (const user of users) {
       if (roles.length > 0 && !roles.includes(user.role)) continue;
       if (teams.length > 0) {
-        const ledTeam = (user.ledTeam?.name ?? '')
-          .trim()
-          .toLowerCase()
-          .replace(/\s+/g, ' ');
+        const ledTeam = canonicalTeamName(user.ledTeam?.name ?? '');
         if (!ledTeam || !teams.includes(ledTeam)) continue;
       }
       if (!acceptEmail(user.email)) continue;
@@ -434,9 +442,9 @@ export const resolveAudience = async (
       if (recruitmentStatus && app.status !== recruitmentStatus) continue;
       if (techDomain && app.techDomain !== techDomain) continue;
       if (teams.length > 0) {
-        const appTeams = app.teamSelection.map(t =>
-          t.trim().toLowerCase().replace(/\s+/g, ' ')
-        );
+        const appTeams = app.teamSelection
+          .map(canonicalTeamName)
+          .filter(Boolean);
         if (!appTeams.some(t => teams.includes(t))) continue;
       }
       if (!acceptEmail(app.email)) continue;
@@ -472,10 +480,7 @@ export const resolveAudience = async (
     });
     for (const member of members) {
       if (teams.length > 0) {
-        const teamName = member.team.name
-          .trim()
-          .toLowerCase()
-          .replace(/\s+/g, ' ');
+        const teamName = canonicalTeamName(member.team.name);
         if (!teams.includes(teamName)) continue;
       }
       if (!acceptEmail(member.email)) continue;
@@ -511,9 +516,12 @@ export const resolveAudience = async (
 
     // Fallback: read the department from the college email domain.
     // Example: rahul@cse.nits.ac.in -> CSE. Never from the part before "@".
-    const department = hasText(rawDepartment)
-      ? normaliseDepartment(rawDepartment)
-      : deriveDepartmentFromEmail(entry.email);
+    // A saved value that maps to UNKNOWN also falls back to the email domain.
+    const fromText = normaliseDepartment(rawDepartment);
+    const department =
+      fromText !== 'UNKNOWN'
+        ? fromText
+        : deriveDepartmentFromEmail(entry.email);
 
     if (departments.length > 0 && !departments.includes(department)) {
       continue;

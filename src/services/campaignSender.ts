@@ -6,10 +6,12 @@
 
 import { prisma } from '../prisma/client';
 import {
+  claimFailedLogForRetry,
   createDraftCampaign,
   createEmailLog,
   updateCampaignProgress,
   updateCampaignStatus,
+  updateEmailLogStatus,
 } from './emailCampaignService';
 import {
   AudienceRecipient,
@@ -36,6 +38,28 @@ let lockBusy = false;
 
 export const getActiveCampaignId = (): string | null => activeCampaignId;
 
+/**
+ * Mark campaigns left in SENDING as FAILED. A crash stops the send loop, so
+ * those rows would otherwise stay SENDING forever and block new sends.
+ */
+export const recoverStaleCampaigns = async (): Promise<number> => {
+  try {
+    const result = await prisma.emailCampaign.updateMany({
+      where: { status: 'SENDING' },
+      data: { status: 'FAILED', finishedAt: new Date() },
+    });
+    if (result.count > 0) {
+      logger.warn(
+        `Recovered ${result.count} stuck SENDING campaign(s) as FAILED`
+      );
+    }
+    return result.count;
+  } catch (error) {
+    logger.error('RECOVER CAMPAIGNS ERROR:', error);
+    return 0;
+  }
+};
+
 /** Take the send lock. Returns false when another send is running. */
 const claimLock = async (): Promise<boolean> => {
   if (lockBusy) return false;
@@ -46,8 +70,13 @@ const claimLock = async (): Promise<boolean> => {
       where: { status: 'SENDING' },
     });
     if (dbSending > 0) {
-      lockBusy = false;
-      return false;
+      if (activeCampaignId) {
+        lockBusy = false;
+        return false;
+      }
+      // No send loop is running in this process, so these rows are stale
+      // (the server crashed while sending). Clear them before a new send.
+      await recoverStaleCampaigns();
     }
     return true;
   } catch (error) {
@@ -82,7 +111,14 @@ export const fillMergeTags = (
   const name = pick(recipient.name ?? '');
   const email = pick(recipient.email);
   const team = pick(recipient.team ?? '');
-  const department = pick(recipient.department);
+  // Never write the internal UNKNOWN code into an email.
+  const departmentText =
+    recipient.department === 'UNKNOWN'
+      ? 'Not known'
+      : recipient.department === 'OTHER'
+        ? 'Other'
+        : recipient.department;
+  const department = pick(departmentText);
 
   return text
     .replace(/\{\{\s*name\s*\}\}/gi, () => name)
@@ -91,10 +127,37 @@ export const fillMergeTags = (
     .replace(/\{\{\s*department\s*\}\}/gi, () => department);
 };
 
-/** Rough HTML to plain text, for the text part of the email. */
+/** Decode the entities that commonly appear in email HTML. */
+const decodeEntities = (value: string): string =>
+  value
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, code: string) => {
+      const n = Number(code);
+      return n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => {
+      const n = parseInt(code, 16);
+      return n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
+    });
+
+/**
+ * HTML to plain text, for the text part of the email.
+ * Removes comments and script/style blocks first so their code does not leak
+ * into the text, then decodes entities such as &nbsp;.
+ */
 export const htmlToText = (html: string): string =>
-  html
-    .replace(/<[^>]+>/g, ' ')
+  decodeEntities(
+    html
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|head|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .replace(/\u00a0/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -182,18 +245,50 @@ export const runCampaignLoop = async (input: {
 
     for (const recipient of batch) {
       const mail = buildMail(input.subject, input.html, recipient);
+
+      if (isRetry) {
+        // Claim the failed log before sending. If the newest log is not
+        // FAILED (or cannot be claimed), skip this address so a retry can
+        // never send the same email twice.
+        let logId: string | null = null;
+        try {
+          logId = await claimFailedLogForRetry(campaignId, recipient.email);
+        } catch (logError) {
+          logger.error('RETRY CLAIM ERROR:', logError);
+        }
+        if (!logId) continue;
+
+        try {
+          await send(mail);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'Send failed';
+          try {
+            await updateEmailLogStatus(logId, 'FAILED', message.slice(0, 500));
+          } catch (logError) {
+            logger.error('FAILED LOG ERROR:', logError);
+          }
+          continue;
+        }
+
+        try {
+          await updateEmailLogStatus(logId, 'SENT');
+        } catch (logError) {
+          // The row stays PROCESSING, so it is not picked up by a later retry.
+          logger.error('SENT LOG ERROR:', logError);
+        }
+        sent++;
+        if (failed > 0) failed--;
+        continue;
+      }
+
+      // Normal send. Keep the send result separate from log writes so a log
+      // failure never turns a successful send into a retryable FAILED row.
       try {
         await send(mail);
-        await createEmailLog({
-          campaignId,
-          email: recipient.email,
-          status: 'SENT',
-        });
-        sent++;
-        if (isRetry && failed > 0) failed--;
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Send failed';
-        if (!isRetry) failed++;
+        failed++;
         try {
           await createEmailLog({
             campaignId,
@@ -204,7 +299,20 @@ export const runCampaignLoop = async (input: {
         } catch (logError) {
           logger.error('FAILED LOG ERROR:', logError);
         }
+        continue;
       }
+
+      try {
+        await createEmailLog({
+          campaignId,
+          email: recipient.email,
+          status: 'SENT',
+        });
+      } catch (logError) {
+        // Do not write a FAILED row: the email was already sent.
+        logger.error('SENT LOG ERROR:', logError);
+      }
+      sent++;
     }
 
     // Update counts only. The status may have changed to CANCELLED.
@@ -260,12 +368,11 @@ export const startCampaign = async (input: StartCampaignInput) => {
     });
 
     const total = input.recipients.length;
+    campaignId = draft.id;
+    activeCampaignId = draft.id;
     const campaign = await updateCampaignStatus(draft.id, 'SENDING', {
       total,
     });
-
-    campaignId = draft.id;
-    activeCampaignId = draft.id;
 
     const run = async (): Promise<void> => {
       try {
@@ -336,11 +443,10 @@ export const retryCampaign = async (input: RetryCampaignInput) => {
       return null;
     }
 
+    activeCampaignId = campaign.id;
     const updated = await updateCampaignStatus(campaign.id, 'SENDING', {
       finishedAt: null,
     });
-
-    activeCampaignId = campaign.id;
 
     const run = async (): Promise<void> => {
       try {

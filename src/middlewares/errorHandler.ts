@@ -27,11 +27,18 @@ export const errorHandler = (
       message: e.message,
     }));
   } else if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    statusCode = 400;
+    statusCode = 500;
     if (err.code === 'P2002') {
+      statusCode = 409;
       message = 'Duplicate field value entered';
     } else if (err.code === 'P2025') {
+      statusCode = 404;
       message = 'Record not found';
+    } else if (err.code === 'P2003' || err.code === 'P2014') {
+      statusCode = 400;
+      message = 'Invalid reference';
+    } else {
+      statusCode = 400;
     }
   }
 

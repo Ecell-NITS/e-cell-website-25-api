@@ -62,7 +62,7 @@ router.post('/check-email', publicLimiter, checkEmail);
  * /api/newsletter:
  *   get:
  *     tags: [Newsletter]
- *     summary: List all subscribers (ADMIN or SUPERADMIN)
+ *     summary: List all subscribers (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Subscribers, newest first }
@@ -75,7 +75,7 @@ router.get('/', verifyToken, requireRole(Role.SUPERADMIN), getSubscribers);
  * /api/newsletter/unsubscribe:
  *   post:
  *     tags: [Newsletter]
- *     summary: Remove an email from the list (ADMIN or SUPERADMIN)
+ *     summary: Remove an email from the list (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     requestBody:
  *       required: true

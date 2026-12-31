@@ -159,7 +159,7 @@ router.post(
  * /api/recruitment/admin/applications:
  *   get:
  *     tags: [Recruitment]
- *     summary: List all applications (ADMIN or SUPERADMIN)
+ *     summary: List all applications (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: status
@@ -198,7 +198,7 @@ router.get(
  * /api/recruitment/admin/applications/{id}:
  *   get:
  *     tags: [Recruitment]
- *     summary: Read one application (ADMIN or SUPERADMIN)
+ *     summary: Read one application (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id

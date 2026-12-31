@@ -21,12 +21,12 @@ const router = Router();
  * /api/admin/email/audiences:
  *   get:
  *     tags: [Admin Email]
- *     summary: Audience counts by source, role, domain and department (ADMIN or SUPERADMIN)
+ *     summary: Audience counts by source, role, domain and department (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Audience counts }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  */
 router.get(
   '/audiences',
@@ -40,7 +40,7 @@ router.get(
  * /api/admin/email/preview:
  *   post:
  *     tags: [Admin Email]
- *     summary: Preview audience count, sample and skipped emails (ADMIN or SUPERADMIN)
+ *     summary: Preview audience count, sample and skipped emails (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     requestBody:
  *       required: false
@@ -63,7 +63,7 @@ router.get(
  *       200: { description: Count, first 10 recipients and skipped emails }
  *       400: { description: Invalid segment }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  */
 router.post(
   '/preview',
@@ -77,7 +77,7 @@ router.post(
  * /api/admin/email/test:
  *   post:
  *     tags: [Admin Email]
- *     summary: Send one test copy to the logged-in admin (ADMIN or SUPERADMIN)
+ *     summary: Send one test copy to the logged-in admin (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     requestBody:
  *       required: true
@@ -94,7 +94,7 @@ router.post(
  *       200: { description: Test email sent }
  *       400: { description: Invalid subject, body or segment }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  */
 router.post(
   '/test',
@@ -109,7 +109,7 @@ router.post(
  * /api/admin/email/send:
  *   post:
  *     tags: [Admin Email]
- *     summary: Create a campaign and start sending in batches (ADMIN or SUPERADMIN)
+ *     summary: Create a campaign and start sending in batches (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     requestBody:
  *       required: true
@@ -126,7 +126,7 @@ router.post(
  *       202: { description: Campaign started }
  *       400: { description: Invalid input or no recipients }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  *       409: { description: Another campaign is already sending }
  */
 router.post(
@@ -142,12 +142,12 @@ router.post(
  * /api/admin/email/campaigns:
  *   get:
  *     tags: [Admin Email]
- *     summary: List campaigns with progress (ADMIN or SUPERADMIN)
+ *     summary: List campaigns with progress (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Campaign list, newest first }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  */
 router.get(
   '/campaigns',
@@ -161,7 +161,7 @@ router.get(
  * /api/admin/email/campaigns/{id}:
  *   get:
  *     tags: [Admin Email]
- *     summary: Campaign detail, log counts and failed list (ADMIN or SUPERADMIN)
+ *     summary: Campaign detail, log counts and failed list (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id
@@ -171,7 +171,7 @@ router.get(
  *     responses:
  *       200: { description: Campaign detail }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  *       404: { description: Campaign not found }
  */
 router.get(
@@ -186,7 +186,7 @@ router.get(
  * /api/admin/email/campaigns/{id}/retry:
  *   post:
  *     tags: [Admin Email]
- *     summary: Retry failed addresses of a campaign (ADMIN or SUPERADMIN)
+ *     summary: Retry failed addresses of a campaign (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id
@@ -197,7 +197,7 @@ router.get(
  *       202: { description: Retry started }
  *       400: { description: Not SENT/FAILED or no failed emails }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  *       404: { description: Campaign not found }
  *       409: { description: Another campaign is sending }
  */
@@ -214,7 +214,7 @@ router.post(
  * /api/admin/email/campaigns/{id}/cancel:
  *   post:
  *     tags: [Admin Email]
- *     summary: Cancel a sending campaign (ADMIN or SUPERADMIN)
+ *     summary: Cancel a sending campaign (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: id
@@ -225,7 +225,7 @@ router.post(
  *       200: { description: Campaign cancelled }
  *       400: { description: Campaign is not sending }
  *       401: { description: Missing or invalid token }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  *       404: { description: Campaign not found }
  */
 router.post(

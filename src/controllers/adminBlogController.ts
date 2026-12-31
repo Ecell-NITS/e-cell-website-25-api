@@ -19,23 +19,25 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
-function timestampOf(timeStamp: string | null) {
-  if (!timeStamp) return 0;
-  const time = Date.parse(timeStamp);
-  return Number.isNaN(time) ? 0 : time;
+function errorStatus(error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2025') return 404;
+    if (error.code === 'P2002') return 409;
+  }
+  return 500;
 }
 
 /**
- * GET /api/admin/blogs — ADMIN, SUPERADMIN
+ * GET /api/admin/blogs — SUPERADMIN only
  */
 export const listBlogs = async (_req: Request, res: Response) => {
   try {
-    const blogs = await prisma.blog.findMany();
-    const sorted = [...blogs].sort(
-      (a, b) => timestampOf(b.timeStamp) - timestampOf(a.timeStamp)
-    );
+    // Let the database sort the rows instead of sorting in JavaScript.
+    const blogs = await prisma.blog.findMany({
+      orderBy: { timeStamp: 'desc' },
+    });
 
-    return res.status(200).json({ status: 'success', data: sorted });
+    return res.status(200).json({ status: 'success', data: blogs });
   } catch (error) {
     logger.error('LIST BLOGS ERROR:', error);
     return res.status(500).json({
@@ -46,7 +48,7 @@ export const listBlogs = async (_req: Request, res: Response) => {
 };
 
 /**
- * POST /api/admin/blogs — ADMIN, SUPERADMIN
+ * POST /api/admin/blogs — SUPERADMIN only
  */
 export const createBlog = async (req: Request, res: Response) => {
   const parsed = adminBlogCreateSchema.safeParse(req.body);
@@ -90,7 +92,7 @@ export const createBlog = async (req: Request, res: Response) => {
 };
 
 /**
- * PUT /api/admin/blogs/:id — ADMIN, SUPERADMIN
+ * PUT /api/admin/blogs/:id — SUPERADMIN only
  */
 export const updateBlog = async (req: Request, res: Response) => {
   const id = req.params.id as string;
@@ -135,7 +137,7 @@ export const updateBlog = async (req: Request, res: Response) => {
     return res.status(200).json({ status: 'success', data: blog });
   } catch (error) {
     logger.error('UPDATE BLOG ERROR:', error);
-    return res.status(500).json({
+    return res.status(errorStatus(error)).json({
       status: 'error',
       message: errorMessage(error, 'Failed to update blog'),
     });
@@ -143,7 +145,7 @@ export const updateBlog = async (req: Request, res: Response) => {
 };
 
 /**
- * PATCH /api/admin/blogs/:id/publish — ADMIN, SUPERADMIN
+ * PATCH /api/admin/blogs/:id/publish — SUPERADMIN only
  */
 export const publishBlog = async (req: Request, res: Response) => {
   const id = req.params.id as string;
@@ -163,7 +165,7 @@ export const publishBlog = async (req: Request, res: Response) => {
     return res.status(200).json({ status: 'success', data: blog });
   } catch (error) {
     logger.error('PUBLISH BLOG ERROR:', error);
-    return res.status(500).json({
+    return res.status(errorStatus(error)).json({
       status: 'error',
       message: errorMessage(error, 'Failed to publish blog'),
     });
@@ -171,7 +173,7 @@ export const publishBlog = async (req: Request, res: Response) => {
 };
 
 /**
- * DELETE /api/admin/blogs/:id — ADMIN, SUPERADMIN
+ * DELETE /api/admin/blogs/:id — SUPERADMIN only
  */
 export const deleteBlog = async (req: Request, res: Response) => {
   const id = req.params.id as string;
@@ -191,7 +193,7 @@ export const deleteBlog = async (req: Request, res: Response) => {
     });
   } catch (error) {
     logger.error('DELETE BLOG ERROR:', error);
-    return res.status(500).json({
+    return res.status(errorStatus(error)).json({
       status: 'error',
       message: errorMessage(error, 'Failed to delete blog'),
     });

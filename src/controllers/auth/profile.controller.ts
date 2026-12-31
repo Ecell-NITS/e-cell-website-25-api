@@ -106,7 +106,8 @@ export const updateProfile = async (
 
     const data = updateProfileSchema.parse(req.body);
 
-    // Only a SUPERADMIN may change roles, and never demote the last SUPERADMIN.
+    // Only a SUPERADMIN may change roles. No one may demote any
+    // SUPERADMIN, not even another SUPERADMIN or themselves.
     if (data.role) {
       if (req.user.role !== 'SUPERADMIN') {
         throw new AppError(
@@ -117,13 +118,8 @@ export const updateProfile = async (
       if (!['CLIENT', 'ADMIN', 'SUPERADMIN'].includes(data.role)) {
         throw new AppError('Invalid role', 400);
       }
-      if (data.role !== 'SUPERADMIN') {
-        const superAdminCount = await prisma.user.count({
-          where: { role: 'SUPERADMIN' },
-        });
-        if (superAdminCount <= 1) {
-          throw new AppError('Cannot demote the last SUPERADMIN', 403);
-        }
+      if (req.user.role === 'SUPERADMIN' && data.role !== 'SUPERADMIN') {
+        throw new AppError('Cannot demote a SUPERADMIN', 403);
       }
     }
 

@@ -2,6 +2,7 @@ import app from './app';
 import { env } from './config/env';
 import { logger } from './utils/logger';
 import prisma from './utils/prisma';
+import { recoverStaleCampaigns } from './services/campaignSender';
 
 const PORT = env.PORT;
 
@@ -26,6 +27,8 @@ function startKeepAlive() {
 const server = app.listen(PORT, () => {
   logger.info(`Server running on port ${PORT}`);
   startKeepAlive();
+  // A crash stops the send loop. Mark any leftover SENDING campaign as FAILED.
+  void recoverStaleCampaigns();
 });
 
 // Log unexpected failures instead of letting the process die silently.
@@ -44,7 +47,9 @@ process.on('uncaughtException', error => {
 const shutdown = (signal: string) => {
   logger.info(`${signal} received, shutting down gracefully`);
   server.close(() => {
-    void prisma.$disconnect().finally(() => process.exit(0));
+    void recoverStaleCampaigns()
+      .then(() => prisma.$disconnect())
+      .finally(() => process.exit(0));
   });
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));

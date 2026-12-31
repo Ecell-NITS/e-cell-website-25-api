@@ -14,8 +14,12 @@ const emailField = z
   .max(200, 'Email is too long')
   .email('Please enter a valid email address');
 
-const phoneField = z.string().trim().max(20, 'Phone is too long');
-const scholarIdField = z.string().trim().max(50, 'Scholar ID is too long');
+const phoneField = z.string().trim().max(20, 'Phone is too long').nullable();
+const scholarIdField = z
+  .string()
+  .trim()
+  .max(50, 'Scholar ID is too long')
+  .nullable();
 const departmentField = z
   .string()
   .trim()
@@ -25,9 +29,14 @@ const departmentField = z
     {
       message: 'Department must be from the list',
     }
-  );
-const yearField = z.string().trim().max(30, 'Year is too long');
-const positionField = z.string().trim().max(50, 'Position is too long');
+  )
+  .nullable();
+const yearField = z.string().trim().max(30, 'Year is too long').nullable();
+const positionField = z
+  .string()
+  .trim()
+  .max(50, 'Position is too long')
+  .nullable();
 
 /** Body for POST /api/admin/team. */
 export const addTeamMemberSchema = z.strictObject({

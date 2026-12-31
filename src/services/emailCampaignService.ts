@@ -133,3 +133,40 @@ export const createEmailLog = async (data: {
 }) => {
   return prisma.emailLog.create({ data });
 };
+
+/**
+ * Move the newest FAILED log for this address to PROCESSING before a retry
+ * send. Returns the log id, or null when the newest log is not FAILED.
+ * Why: if the server crashes or a log write fails during the retry, the row
+ * stays PROCESSING and is not picked up again, so the email cannot be sent
+ * twice.
+ */
+export const claimFailedLogForRetry = async (
+  campaignId: string,
+  email: string
+): Promise<string | null> => {
+  const latest = await prisma.emailLog.findFirst({
+    where: { campaignId, email },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, status: true },
+  });
+
+  if (!latest || latest.status !== 'FAILED') return null;
+
+  const updated = await prisma.emailLog.update({
+    where: { id: latest.id },
+    data: { status: 'PROCESSING', error: null },
+  });
+  return updated.id;
+};
+
+export const updateEmailLogStatus = async (
+  id: string,
+  status: string,
+  error?: string | null
+) => {
+  return prisma.emailLog.update({
+    where: { id },
+    data: { status, error: error ?? null },
+  });
+};

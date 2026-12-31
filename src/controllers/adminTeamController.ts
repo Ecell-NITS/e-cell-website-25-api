@@ -33,15 +33,17 @@ const memberSelect = {
 } satisfies Prisma.TeamMemberSelect;
 
 /** Empty text clears the column. The validator already checked the code. */
-const departmentValue = (value: string | undefined) => {
+const departmentValue = (value: string | null | undefined) => {
   if (value === undefined) return undefined;
+  if (value === null) return null;
   const text = value.trim().toUpperCase();
   return text === '' ? null : text;
 };
 
-/** Empty optional text is saved as null. */
-const optionalText = (value: string | undefined) => {
+/** Empty optional text is saved as null. Null input also clears the field. */
+const optionalText = (value: string | null | undefined) => {
   if (value === undefined) return undefined;
+  if (value === null) return null;
   const text = value.trim();
   return text === '' ? null : text;
 };
@@ -192,21 +194,7 @@ export const listTeamMembers = async (req: Request, res: Response) => {
       prisma.teamMember.findMany({
         where,
         orderBy: { name: 'asc' },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          scholarId: true,
-          teamId: true,
-          position: true,
-          year: true,
-          department: true,
-          isActive: true,
-          addedBy: true,
-          createdAt: true,
-          updatedAt: true,
-        },
+        select: memberSelect,
       }),
       scope.teamId
         ? prisma.team.findUnique({
@@ -249,13 +237,15 @@ export const exportTeamMembers = async (req: Request, res: Response) => {
       });
     }
 
+    // Follow the selected status filter. Default is active only, so removed
+    // members are excluded unless the caller asks for them or for all.
     const where: Prisma.TeamMemberWhereInput = {};
     if (scope.teamId) where.teamId = scope.teamId;
 
     const active =
-      typeof query.active === 'string' ? query.active.trim() : 'all';
-    if (active === 'true') where.isActive = true;
-    else if (active === 'false') where.isActive = false;
+      typeof query.active === 'string' ? query.active.trim() : 'true';
+    if (active === 'false') where.isActive = false;
+    else if (active !== 'all') where.isActive = true;
 
     const members = await prisma.teamMember.findMany({
       where,
@@ -373,13 +363,40 @@ export const addTeamMember = async (req: Request, res: Response) => {
       where: {
         email_teamId: { email: data.email, teamId: scope.teamId },
       },
-      select: { id: true },
+      select: { id: true, isActive: true },
     });
 
     if (existing) {
+      // A removed member must not come back through the add form. Only a
+      // SUPERADMIN can reactivate them with the explicit status toggle.
+      if (!existing.isActive) {
+        return res.status(409).json({
+          status: 'error',
+          message:
+            'This member was removed from the team and cannot be re-added.',
+        });
+      }
+
+      // Re-adding an active member updates the details they sent, but empty
+      // optional values keep the saved data instead of wiping it to null.
+      const update: Prisma.TeamMemberUpdateInput = {
+        name: data.name,
+        email: data.email,
+      };
+      const phone = optionalText(data.phone);
+      if (phone) update.phone = phone;
+      const scholarId = optionalText(data.scholarId);
+      if (scholarId) update.scholarId = scholarId;
+      const department = departmentValue(data.department);
+      if (department) update.department = department;
+      const year = optionalText(data.year);
+      if (year) update.year = year;
+      const position = optionalText(data.position);
+      if (position) update.position = position;
+
       const updated = await prisma.teamMember.update({
         where: { id: existing.id },
-        data: { ...fields, isActive: true },
+        data: update,
         select: memberSelect,
       });
       return res.status(200).json({

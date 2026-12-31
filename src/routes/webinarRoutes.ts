@@ -17,7 +17,7 @@ const router = Router();
  * /api/webinars:
  *   get:
  *     tags: [Webinars]
- *     summary: List all webinars (ADMIN or SUPERADMIN)
+ *     summary: List all webinars (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: List of webinars }
@@ -30,7 +30,7 @@ router.get('/', verifyToken, requireRole(Role.SUPERADMIN), listWebinars);
  * /api/webinars:
  *   post:
  *     tags: [Webinars]
- *     summary: Create a webinar (ADMIN or SUPERADMIN)
+ *     summary: Create a webinar (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       201: { description: Webinar created }
@@ -44,7 +44,7 @@ router.post('/', verifyToken, requireRole(Role.SUPERADMIN), createWebinar);
  * /api/webinars/{id}:
  *   put:
  *     tags: [Webinars]
- *     summary: Update a webinar (ADMIN or SUPERADMIN)
+ *     summary: Update a webinar (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Webinar updated }
@@ -58,7 +58,7 @@ router.put('/:id', verifyToken, requireRole(Role.SUPERADMIN), updateWebinar);
  * /api/webinars/{id}/close:
  *   patch:
  *     tags: [Webinars]
- *     summary: Close registration for a webinar (ADMIN or SUPERADMIN)
+ *     summary: Close registration for a webinar (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Registration closed }
@@ -76,7 +76,7 @@ router.patch(
  * /api/webinars/{id}:
  *   delete:
  *     tags: [Webinars]
- *     summary: Delete a webinar (ADMIN or SUPERADMIN)
+ *     summary: Delete a webinar (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Webinar deleted }

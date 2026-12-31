@@ -19,6 +19,14 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
+function errorStatus(error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2025') return 404;
+    if (error.code === 'P2002') return 409;
+  }
+  return 500;
+}
+
 /**
  * GET /api/webinars — ADMIN, SUPERADMIN
  */
@@ -123,7 +131,7 @@ export const updateWebinar = async (req: Request, res: Response) => {
     return res.status(200).json({ status: 'success', data: webinar });
   } catch (error) {
     logger.error('UPDATE WEBINAR ERROR:', error);
-    return res.status(500).json({
+    return res.status(errorStatus(error)).json({
       status: 'error',
       message: errorMessage(error, 'Failed to update webinar'),
     });
@@ -151,7 +159,7 @@ export const closeWebinar = async (req: Request, res: Response) => {
     return res.status(200).json({ status: 'success', data: webinar });
   } catch (error) {
     logger.error('CLOSE WEBINAR ERROR:', error);
-    return res.status(500).json({
+    return res.status(errorStatus(error)).json({
       status: 'error',
       message: errorMessage(error, 'Failed to close registration'),
     });
@@ -179,7 +187,7 @@ export const deleteWebinar = async (req: Request, res: Response) => {
     });
   } catch (error) {
     logger.error('DELETE WEBINAR ERROR:', error);
-    return res.status(500).json({
+    return res.status(errorStatus(error)).json({
       status: 'error',
       message: errorMessage(error, 'Failed to delete webinar'),
     });

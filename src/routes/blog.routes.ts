@@ -223,7 +223,7 @@ blogRoutes.get('/acceptedBlogs', getAcceptedBlogs);
  * /api/blog/publishBlog/{Id}:
  *   post:
  *     tags: [Blog]
- *     summary: Publish a blog (ADMIN or SUPERADMIN)
+ *     summary: Publish a blog (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: Id
@@ -246,7 +246,7 @@ blogRoutes.post(
  * /api/blog/deleteBlog/{blogId}:
  *   delete:
  *     tags: [Blog]
- *     summary: Delete a blog (ADMIN or SUPERADMIN)
+ *     summary: Delete a blog (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     parameters:
  *       - name: blogId

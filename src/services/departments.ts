@@ -7,6 +7,7 @@
 export const DEPARTMENTS = [
   'CSE',
   'EE',
+  'EEE',
   'ECE',
   'EIE',
   'CE',
@@ -23,6 +24,7 @@ export type Department = (typeof DEPARTMENTS)[number];
 export const DEPARTMENT_LABELS: Record<Department, string> = {
   CSE: 'Computer Science and Engineering',
   EE: 'Electrical Engineering',
+  EEE: 'Electrical and Electronics Engineering',
   ECE: 'Electronics and Communication Engineering',
   EIE: 'Electronics and Instrumentation Engineering',
   CE: 'Civil Engineering',
@@ -38,11 +40,16 @@ const SHORT_CODES: Record<string, Department> = {
   cse: 'CSE',
   cs: 'CSE',
   ee: 'EE',
+  eee: 'EEE',
   ece: 'ECE',
+  ec: 'ECE',
   eie: 'EIE',
+  ei: 'EIE',
   ce: 'CE',
   me: 'ME',
+  mech: 'ME',
   che: 'CHE',
+  ch: 'CHE',
   mba: 'MBA',
 };
 
@@ -80,9 +87,15 @@ export function normaliseDepartment(value: unknown): Department {
     .trim();
 
   if (text === '') return 'UNKNOWN';
+  if (text === 'unknown' || text === 'not known') return 'UNKNOWN';
 
   // 1. The whole text is a short code, for example "CSE".
   if (SHORT_CODES[text]) return SHORT_CODES[text];
+
+  // "Electrical and Electronics" and "Electrical Electronics" belong to EEE.
+  // Check this before "electronics", which would otherwise pick ECE.
+  if (/\belectrical\s+(and\s+)?electronics\b/.test(text)) return 'EEE';
+  if (/\belectronics\s+(and\s+)?electrical\b/.test(text)) return 'EEE';
 
   // 2. A long word is inside the text, for example "Computer Science".
   for (const item of KEYWORDS) {

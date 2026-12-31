@@ -39,7 +39,7 @@ export const getUsers = async (_req: Request, res: Response) => {
 };
 
 /**
- * UPDATE USER ROLE (ADMIN or SUPERADMIN)
+ * UPDATE USER ROLE (SUPERADMIN only)
  */
 /**
  * UPDATE USER DEPARTMENT (ADMIN or SUPERADMIN)
@@ -138,6 +138,14 @@ export const updateUserRole = async (
       return res.status(400).json({
         status: 'error',
         message: `User is already ${role}`,
+      });
+    }
+
+    // No one may demote a SUPERADMIN, not even another SUPERADMIN.
+    if (user.role === Role.SUPERADMIN && role !== Role.SUPERADMIN) {
+      return res.status(403).json({
+        status: 'error',
+        message: 'Cannot demote a SUPERADMIN',
       });
     }
 

@@ -1,6 +1,10 @@
 import { Request, Response } from 'express';
 import { prisma } from '../prisma/client';
-import { DEPARTMENTS, normaliseDepartment } from '../services/departments';
+import {
+  DEPARTMENTS,
+  deriveDepartmentFromEmail,
+  normaliseDepartment,
+} from '../services/departments';
 import { resolveAudience } from '../services/audienceService';
 
 import { logger } from '../utils/logger';
@@ -111,7 +115,9 @@ export const getAnalytics = async (req: Request, res: Response) => {
       const domain = (u.email.split('@')[1] || '').toLowerCase().trim();
       domainMap.set(domain, (domainMap.get(domain) || 0) + 1);
       roleMap.set(u.role, (roleMap.get(u.role) || 0) + 1);
-      const dept = normaliseDepartment(u.department);
+      const fromText = normaliseDepartment(u.department);
+      const dept =
+        fromText !== 'UNKNOWN' ? fromText : deriveDepartmentFromEmail(u.email);
       userDeptMap.set(dept, (userDeptMap.get(dept) || 0) + 1);
     }
     const usersByDomain = [...domainMap.entries()]
@@ -277,10 +283,19 @@ export const getAnalytics = async (req: Request, res: Response) => {
     // ── emails ──
     const campaignsCount = await prisma.emailCampaign.count();
     const emailLogs = await prisma.emailLog.findMany({
-      select: { status: true },
+      orderBy: { createdAt: 'desc' },
+      select: { campaignId: true, email: true, status: true },
     });
-    const emailSent = emailLogs.filter(l => l.status === 'SENT').length;
-    const emailFailed = emailLogs.filter(l => l.status === 'FAILED').length;
+    // Retries add new log rows for the same address. Count only the newest
+    // result per campaign and address so old failed attempts do not linger.
+    const latestStatus = new Map<string, string>();
+    for (const log of emailLogs) {
+      const key = `${log.campaignId}:${log.email.toLowerCase()}`;
+      if (!latestStatus.has(key)) latestStatus.set(key, log.status);
+    }
+    const statuses = [...latestStatus.values()];
+    const emailSent = statuses.filter(s => s === 'SENT').length;
+    const emailFailed = statuses.filter(s => s === 'FAILED').length;
 
     const data = {
       totals: {
@@ -403,7 +418,18 @@ export const exportAnalytics = async (req: Request, res: Response) => {
     }
 
     if (type === 'team') {
+      // Follow the selected status filter. Default is active only so removed
+      // members are not exported by accident.
+      const active =
+        typeof req.query.active === 'string' ? req.query.active.trim() : 'true';
+      const where =
+        active === 'false'
+          ? { isActive: false }
+          : active === 'all'
+            ? {}
+            : { isActive: true };
       const rows = await prisma.teamMember.findMany({
+        where,
         select: {
           id: true,
           name: true,

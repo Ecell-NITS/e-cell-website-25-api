@@ -307,7 +307,7 @@ router.get('/me', profileController.getMe);
  *               name: { type: string }
  *               bio: { type: string }
  *               picture: { type: string }
- *               role: { type: string, description: Only an ADMIN or SUPERADMIN can send this }
+ *               role: { type: string, description: Only a SUPERADMIN can send this }
  *               linkedin: { type: string }
  *               github: { type: string }
  *               instagram: { type: string }
@@ -363,7 +363,7 @@ router.delete('/delete-account', profileController.deleteAccount);
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: All users with id, name, email, role }
- *       403: { description: Not an ADMIN or SUPERADMIN }
+ *       403: { description: Not a SUPERADMIN }
  */
 router.get(
   '/all-accounts',

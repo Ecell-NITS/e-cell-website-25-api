@@ -18,7 +18,7 @@ const router = Router();
  * /api/admin/blogs:
  *   get:
  *     tags: [Blog]
- *     summary: List all blogs (ADMIN or SUPERADMIN)
+ *     summary: List all blogs (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: List of blogs }
@@ -31,7 +31,7 @@ router.get('/', verifyToken, requireRole(Role.SUPERADMIN), listBlogs);
  * /api/admin/blogs:
  *   post:
  *     tags: [Blog]
- *     summary: Create a blog (ADMIN or SUPERADMIN)
+ *     summary: Create a blog (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       201: { description: Blog created }
@@ -51,7 +51,7 @@ router.post(
  * /api/admin/blogs/{id}:
  *   put:
  *     tags: [Blog]
- *     summary: Update a blog (ADMIN or SUPERADMIN)
+ *     summary: Update a blog (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Blog updated }
@@ -71,7 +71,7 @@ router.put(
  * /api/admin/blogs/{id}/publish:
  *   patch:
  *     tags: [Blog]
- *     summary: Approve and publish a blog (ADMIN or SUPERADMIN)
+ *     summary: Approve and publish a blog (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Blog published }
@@ -90,7 +90,7 @@ router.patch(
  * /api/admin/blogs/{id}:
  *   delete:
  *     tags: [Blog]
- *     summary: Delete a blog (ADMIN or SUPERADMIN)
+ *     summary: Delete a blog (SUPERADMIN only)
  *     security: [{ bearerAuth: [] }]
  *     responses:
  *       200: { description: Blog deleted }

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { uploadToCloudinary } from '../utils/cloudinary';
 
+import { logger } from '../utils/logger';
 export const uploadImage = async (req: Request, res: Response) => {
   try {
     if (!req.file) {
@@ -14,7 +15,7 @@ export const uploadImage = async (req: Request, res: Response) => {
       data: { url },
     });
   } catch (error) {
-    console.error('Image upload error:', error);
+    logger.error('Image upload error:', error);
     return res.status(500).json({ message: 'Failed to upload image' });
   }
 };

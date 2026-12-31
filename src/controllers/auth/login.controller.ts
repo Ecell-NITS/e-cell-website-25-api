@@ -6,7 +6,9 @@ import crypto from 'crypto';
 import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
 import { loginSchema } from '../../validators/auth.validator';
+import { clearRefreshCookie, setRefreshCookie } from '../../utils/cookies';
 
+import { logger } from '../../utils/logger';
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000; // Changed from TWO_WEEKS
 
 export const login = async (
@@ -57,13 +59,7 @@ export const login = async (
       },
     });
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: THIRTY_DAYS, // Changed
-      path: '/',
-    });
+    setRefreshCookie(res, refreshToken, THIRTY_DAYS);
 
     // 👇 FIX FOR ITEM #4: Sanitize the user object
     const userResponse: Record<string, unknown> = { ...user };
@@ -93,6 +89,7 @@ export const refresh = async (
     });
     if (
       !storedToken ||
+      !storedToken.user ||
       storedToken.revoked ||
       storedToken.expiresAt < new Date()
     ) {
@@ -127,10 +124,10 @@ export const refresh = async (
       },
     });
 
-    res.cookie('refreshToken', newRefreshToken, { httpOnly: true, path: '/' });
+    setRefreshCookie(res, newRefreshToken, THIRTY_DAYS);
     res.status(200).json({ status: 'success', data: { accessToken } });
   } catch (error) {
-    console.error('LOGIN ERROR:', error);
+    logger.error('LOGIN ERROR:', error);
 
     if (error instanceof AppError) {
       return next(error);
@@ -162,7 +159,7 @@ export const logout = async (
         });
       }
     }
-    res.clearCookie('refreshToken');
+    clearRefreshCookie(res);
     res.status(200).json({ status: 'success', message: 'Logged out' });
   } catch (error) {
     next(error);

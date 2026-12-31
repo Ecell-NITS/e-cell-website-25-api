@@ -4,7 +4,10 @@ import crypto from 'crypto';
 import prisma from '../../utils/prisma';
 import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
+import { deriveDepartmentFromEmail } from '../../services/departments';
+import { setRefreshCookie } from '../../utils/cookies';
 
+import { logger } from '../../utils/logger';
 const BACKEND_URL = env.BACKEND_URL;
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -59,7 +62,7 @@ export const googleCallback = async (
     };
 
     if (tokens.error || !tokens.access_token) {
-      console.error('Google token error:', tokens);
+      logger.error('Google token error:', tokens);
       throw new AppError(
         tokens.error_description ?? 'Failed to get Google tokens',
         400
@@ -90,10 +93,15 @@ export const googleCallback = async (
       where: { email: googleUser.email },
     });
 
+    // Fill department from the email domain only. Gmail gives UNKNOWN, so skip it.
+    const derived = deriveDepartmentFromEmail(googleUser.email);
+    const departmentFromEmail = derived !== 'UNKNOWN' ? derived : null;
+
     if (user) {
       // Only update googleId if missing; only set picture if user has NO existing image
       const needsUpdate = !user.googleId || (!user.userimg && !user.picture);
-      if (needsUpdate) {
+      const needsDepartment = !user.department && departmentFromEmail;
+      if (needsUpdate || needsDepartment) {
         user = await prisma.user.update({
           where: { email: googleUser.email },
           data: {
@@ -102,6 +110,7 @@ export const googleCallback = async (
             ...(!user.userimg && !user.picture
               ? { picture: googleUser.picture }
               : {}),
+            ...(needsDepartment ? { department: departmentFromEmail } : {}),
             isVerified: true,
           },
         });
@@ -114,6 +123,7 @@ export const googleCallback = async (
           name: googleUser.name ?? googleUser.email.split('@')[0],
           googleId: googleUser.id,
           picture: googleUser.picture,
+          department: departmentFromEmail,
           isVerified: true,
         },
       });
@@ -137,13 +147,7 @@ export const googleCallback = async (
     });
 
     // Set refresh token cookie
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
-      maxAge: ONE_WEEK,
-      path: '/',
-    });
+    setRefreshCookie(res, refreshToken, ONE_WEEK);
 
     // Sanitize user for frontend — prefer userimg over Google picture
     const safeUser = {

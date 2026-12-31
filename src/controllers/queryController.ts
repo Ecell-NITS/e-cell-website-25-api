@@ -4,6 +4,7 @@ import { querySchema } from '../validators/query.validators';
 import { sendEmail } from '../utils/email';
 import { env } from '../config/env';
 
+import { logger } from '../utils/logger';
 // ── Admin emails to notify on new queries. Do not add more than 2 emails ──
 const ADMIN_NOTIFICATION_EMAILS = ['ecell@nits.ac.in'];
 
@@ -183,7 +184,7 @@ export const sendQuery = async (req: Request, res: Response) => {
         html: buildUserConfirmationHtml(parsed.data.name, parsed.data.message),
       });
     } catch (emailErr) {
-      console.error('Failed to send user confirmation email:', emailErr);
+      logger.error('Failed to send user confirmation email:', emailErr);
     }
 
     // Notify admins about the new query
@@ -200,7 +201,7 @@ export const sendQuery = async (req: Request, res: Response) => {
           ),
         });
       } catch (emailErr) {
-        console.error(
+        logger.error(
           `Failed to send admin notification to ${adminEmail}:`,
           emailErr
         );
@@ -221,6 +222,15 @@ export const getQueries = async (_req: Request, res: Response) => {
     res.json(queries);
   } catch {
     res.status(500).json({ error: 'Failed to fetch queries' });
+  }
+};
+
+export const getUnreadCount = async (_req: Request, res: Response) => {
+  try {
+    const count = await prisma.query.count({ where: { read: false } });
+    res.json({ count });
+  } catch {
+    res.status(500).json({ error: 'Failed to count unread queries' });
   }
 };
 

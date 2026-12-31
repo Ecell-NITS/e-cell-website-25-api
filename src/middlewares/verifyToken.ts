@@ -1,52 +1,63 @@
 import { Request, Response, NextFunction } from 'express';
-import { User } from '@prisma/client';
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import { env } from '../config/env';
+import prisma from '../utils/prisma';
+import { isObjectId } from '../utils/params';
+import { logger } from '../utils/logger';
 
 interface TokenPayload extends JwtPayload {
   id: string;
   email: string;
-  role: User['role'];
+  role: string;
 }
 
-export const verifyToken = (
+/**
+ * Verify the access token AND load the user from the database.
+ * This way a deleted account or a changed role takes effect immediately,
+ * instead of staying valid until the token expires.
+ */
+export const verifyToken = async (
   req: Request,
   res: Response,
   next: NextFunction
 ) => {
   try {
-    // 1️⃣ Ensure JWT secret exists
     if (!env.JWT_SECRET) {
-      console.error('JWT_SECRET is missing');
+      logger.error('JWT_SECRET is missing');
       return res.status(500).json({ error: 'Server configuration error' });
     }
 
-    // 2️⃣ Read Authorization header
     const authHeader = req.headers.authorization;
     if (!authHeader) {
       return res.status(401).json({ error: 'Authorization header missing' });
     }
 
-    // 3️⃣ Validate Bearer format
     const [scheme, token] = authHeader.split(' ');
     if (scheme !== 'Bearer' || !token) {
       return res.status(401).json({ error: 'Invalid authorization format' });
     }
 
-    // 4️⃣ Verify token
-    const decoded = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    }) as TokenPayload;
 
-    // 5️⃣ Attach user to request
-    req.user = {
-      id: decoded.id,
-      email: decoded.email,
-      role: decoded.role,
-    };
+    if (!decoded?.id || !isObjectId(decoded.id)) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
 
-    // 6️⃣ Continue
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { id: true, email: true, role: true },
+    });
+
+    if (!user) {
+      return res.status(401).json({ error: 'Account no longer exists' });
+    }
+
+    req.user = user;
     return next();
-  } catch (error) {
-    console.error('verifyToken error:', error);
+  } catch {
+    // Do not log every invalid or expired token as a server error.
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
 };

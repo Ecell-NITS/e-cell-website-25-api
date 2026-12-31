@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   sendQuery,
   getQueries,
+  getUnreadCount,
   getQueryById,
   markRead,
   markUnread,
@@ -15,42 +16,134 @@ import { Role } from '@prisma/client';
 const router = Router();
 
 // Public
+/**
+ * @openapi
+ * /api/query/send:
+ *   post:
+ *     tags: [Query]
+ *     summary: Send a contact message
+ *     description: Saves the message and mails the user and the admin inbox.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, email, message]
+ *             properties:
+ *               name: { type: string }
+ *               email: { type: string, format: email }
+ *               message: { type: string }
+ *     responses:
+ *       201: { description: Query saved }
+ *       400: { description: Invalid body }
+ */
 router.post('/send', publicLimiter, sendQuery);
 
 // Admin-only
+/**
+ * @openapi
+ * /api/query:
+ *   get:
+ *     tags: [Query]
+ *     summary: List all contact messages (SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Queries, newest first }
+ *       403: { description: Wrong role }
+ */
+router.get('/', verifyToken, requireRole(Role.SUPERADMIN), getQueries);
+
+/**
+ * @openapi
+ * /api/query/unread-count:
+ *   get:
+ *     tags: [Query]
+ *     summary: Count unread contact messages (SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: "{ count: number }" }
+ *       403: { description: Wrong role }
+ */
 router.get(
-  '/',
+  '/unread-count',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  getQueries
+  requireRole(Role.SUPERADMIN),
+  getUnreadCount
 );
 
-router.get(
-  '/:id',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  getQueryById
-);
+/**
+ * @openapi
+ * /api/query/{id}:
+ *   get:
+ *     tags: [Query]
+ *     summary: Read one contact message (SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: The query }
+ *       404: { description: Query not found }
+ */
+router.get('/:id', verifyToken, requireRole(Role.SUPERADMIN), getQueryById);
 
-router.patch(
-  '/:id/read',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  markRead
-);
+/**
+ * @openapi
+ * /api/query/{id}/read:
+ *   patch:
+ *     tags: [Query]
+ *     summary: Mark a message as read (SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated query }
+ */
+router.patch('/:id/read', verifyToken, requireRole(Role.SUPERADMIN), markRead);
 
+/**
+ * @openapi
+ * /api/query/{id}/unread:
+ *   patch:
+ *     tags: [Query]
+ *     summary: Mark a message as unread (SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Updated query }
+ */
 router.patch(
   '/:id/unread',
   verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
+  requireRole(Role.SUPERADMIN),
   markUnread
 );
 
-router.delete(
-  '/:id',
-  verifyToken,
-  requireRole(Role.ADMIN, Role.SUPERADMIN),
-  deleteQuery
-);
+/**
+ * @openapi
+ * /api/query/{id}:
+ *   delete:
+ *     tags: [Query]
+ *     summary: Delete a contact message (SUPERADMIN only)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Query deleted }
+ */
+router.delete('/:id', verifyToken, requireRole(Role.SUPERADMIN), deleteQuery);
 
 export default router;

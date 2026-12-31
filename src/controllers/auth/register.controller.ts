@@ -7,7 +7,12 @@ import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
 import { registerSchema } from '../../validators/auth.validator';
 import prisma from '../../utils/prisma';
+import { setRefreshCookie } from '../../utils/cookies';
 import { SignOptions } from 'jsonwebtoken';
+import {
+  deriveDepartmentFromEmail,
+  normaliseDepartment,
+} from '../../services/departments';
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
@@ -48,12 +53,7 @@ const _createSendToken = async (
     },
   });
 
-  res.cookie('refreshToken', refreshToken, {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: ONE_WEEK,
-  });
+  setRefreshCookie(res, refreshToken, ONE_WEEK);
 
   res
     .status(statusCode)
@@ -114,7 +114,17 @@ export const register = async (
       throw new AppError('Invalid OTP', 400);
     }
 
-    // 4. Hash password
+    // 4. Department: use the signup choice first, else try the email domain.
+    const chosenDepartment = normaliseDepartment(data.department);
+    const derivedDepartment = deriveDepartmentFromEmail(data.email);
+    const department =
+      chosenDepartment !== 'UNKNOWN'
+        ? chosenDepartment
+        : derivedDepartment !== 'UNKNOWN'
+          ? derivedDepartment
+          : null;
+
+    // 5. Hash password
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
     // 5. Atomic Transaction: Delete OTP, Create User, Create Refresh Token
@@ -128,6 +138,7 @@ export const register = async (
           email: data.email,
           password: hashedPassword,
           name: data.name,
+          department,
           bio: data.bio,
           isVerified: true, // Since OTP is verified
           linkedin: data.linkedin,
@@ -140,6 +151,7 @@ export const register = async (
           name: true,
           email: true,
           role: true,
+          department: true,
           bio: true,
           linkedin: true,
           github: true,

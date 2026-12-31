@@ -16,6 +16,7 @@ import {
   isOtpExpired,
 } from '../../utils/Otp';
 
+import { clearRefreshCookie } from '../../utils/cookies';
 import prisma from '../../utils/prisma';
 
 // 1. FORGOT PASSWORD
@@ -103,8 +104,10 @@ export const resetPassword = async (
       },
     });
 
-    // Cleanup used OTP
+    // Cleanup used OTP and end every existing session.
     await prisma.otp.delete({ where: { id: otpRecord.id } });
+    await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
+    clearRefreshCookie(res);
 
     res
       .status(200)
@@ -142,6 +145,12 @@ export const updatePassword = async (
       where: { id: req.user.id },
       data: { password: hashedPassword },
     });
+
+    // End every existing session after a password change.
+    await prisma.refreshToken.deleteMany({
+      where: { userId: req.user.id },
+    });
+    clearRefreshCookie(res);
 
     res.status(200).json({ status: 'success', message: 'Password updated' });
   } catch (error) {

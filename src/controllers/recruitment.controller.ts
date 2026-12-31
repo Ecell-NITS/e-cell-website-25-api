@@ -7,6 +7,7 @@ import {
   RECRUITMENT_EMAIL_SUBJECT,
 } from '../utils/recruitmentEmail';
 
+import { logger } from '../utils/logger';
 // ─── GET /my-applications ─────────────────────────────────────────
 export const getMyApplications = async (
   req: Request,
@@ -14,7 +15,17 @@ export const getMyApplications = async (
   next: NextFunction
 ) => {
   try {
-    const { email } = req.query as { email?: string };
+    const userEmail = (req.user?.email ?? '').trim().toLowerCase();
+    const requested = String((req.query as { email?: string }).email ?? '')
+      .trim()
+      .toLowerCase();
+    const email = requested || userEmail;
+
+    // A user can read only their own applications. SUPERADMIN can read any.
+    if (req.user?.role !== 'SUPERADMIN' && email !== userEmail) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
     if (!email)
       return res.json({ status: 'success', data: { applications: [] } });
 
@@ -174,7 +185,7 @@ export const submitTechApplication = async (
         html,
       });
     } catch (emailError) {
-      console.error('Error sending recruitment email:', emailError);
+      logger.error('Error sending recruitment email:', emailError);
     }
 
     res.status(200).json({
@@ -265,7 +276,7 @@ export const submitOtherApplication = async (
         html,
       });
     } catch (emailError) {
-      console.error('Error sending recruitment email:', emailError);
+      logger.error('Error sending recruitment email:', emailError);
     }
 
     res.status(200).json({

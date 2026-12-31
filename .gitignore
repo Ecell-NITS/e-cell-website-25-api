@@ -15,16 +15,28 @@ coverage/
 
 # Environment files
 .env
-.env.local
-.env.development
-.env.production
-.env.test
+.env.*
+!.env.example
+atlas-credentials.env
+*credentials*.env
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*credentials*
 
 # Prisma
 prisma/dev.db
 prisma/dev.db-journal
 prisma/test.db
 prisma/test.db-journal
+
+# Local MongoDB data folder (used by pnpm db:start - removed)
+.local-mongo/
+
 
 # Logs
 logs
@@ -87,9 +99,6 @@ temp/
 .cache/
 .eslintcache
 
-# JetBrains IDE
-*.iml
-.idea/
 
 # Coverage
 coverage/
@@ -100,3 +109,4 @@ coverage/
 
 # Generated access logs
 access.log
+/Docs/

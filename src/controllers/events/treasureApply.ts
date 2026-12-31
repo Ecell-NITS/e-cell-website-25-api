@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../../utils/prisma';
 import { sendEmail } from '../../utils/email';
 
+import { logger } from '../../utils/logger';
 interface TeamMember {
   name: string;
   phone: string;
@@ -194,7 +195,7 @@ export const createTreasureHuntApplication = async (
     try {
       await sendEmail({ email: teamLeaderEmail, subject, message: text, html });
     } catch (error) {
-      console.error(
+      logger.error(
         'Error sending email for Treasure Hunt Registration:',
         error
       );
@@ -204,7 +205,7 @@ export const createTreasureHuntApplication = async (
       registration: result,
     });
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ message: 'Something went wrong!' });
   }
 };
@@ -218,7 +219,7 @@ export const getTreasureHuntApplications = async (
     const applications = await prisma.treasureHunt.findMany();
     res.json(applications);
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ message: 'Failed to fetch applications.' });
   }
 };
@@ -227,6 +228,13 @@ export const checkTreasureHuntApplication = async (
   req: Request,
   res: Response
 ) => {
+  const requestedEmail = String(req.body.email ?? '')
+    .trim()
+    .toLowerCase();
+  const userEmail = (req.user?.email ?? '').trim().toLowerCase();
+  if (req.user?.role !== 'SUPERADMIN' && requestedEmail !== userEmail) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
   const { email } = req.body;
 
   try {
@@ -235,7 +243,7 @@ export const checkTreasureHuntApplication = async (
     });
     res.json(app);
   } catch (error) {
-    console.error(error);
+    logger.error(error);
     res.status(500).json({ message: 'Error checking application.' });
   }
 };

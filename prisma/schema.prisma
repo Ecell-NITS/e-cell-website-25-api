@@ -31,6 +31,7 @@ model User {
 
   refreshTokens        RefreshToken[]
   applications         RecruitmentApplication[]
+  eventRegistrations   EventRegistration[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -372,4 +373,134 @@ model RecruitmentApplication {
   @@unique([email, type])
   @@index([status])
   @@map("recruitment_applications")
+}
+
+// ─── Dynamic Events v2 ───────────────────────────────────────────
+enum EventStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+enum RegistrationType {
+  SOLO
+  TEAM
+}
+
+enum EventRegistrationStatus {
+  REGISTERED
+  CANCELLED
+}
+
+model EventTemplate {
+  id               String           @id @default(auto()) @map("_id") @db.ObjectId
+  name             String
+  slug             String           @unique
+  description      String?
+  isSystem         Boolean          @default(false)
+  registrationType RegistrationType @default(TEAM)
+  minTeamSize      Int              @default(1)
+  maxTeamSize      Int              @default(5)
+  formConfig       Json
+  createdById      String?          @db.ObjectId
+
+  events    Event[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("event_templates")
+}
+
+model Event {
+  id                   String           @id @default(auto()) @map("_id") @db.ObjectId
+  title                String
+  slug                 String           @unique
+  tagline              String?
+  description          String
+  posterUrl            String?
+  venue                String?
+  eventDate            DateTime?
+  registrationDeadline DateTime?
+  teamEditDeadline     DateTime?
+  otherDeadlines       Json?
+  whatsappLink         String?
+  emailSubject         String?
+  emailHtmlTemplate    String?
+  status               EventStatus      @default(DRAFT)
+  registrationType     RegistrationType @default(TEAM)
+  minTeamSize          Int              @default(1)
+  maxTeamSize          Int              @default(5)
+  allowTeamEdit        Boolean          @default(true)
+
+  templateId String?        @db.ObjectId
+  template   EventTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  formConfig Json
+
+  createdById   String?                   @db.ObjectId
+  registrations EventRegistration[]
+  members       EventRegistrationMember[]
+  emailIdentifiers EventRegistrationEmail[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@map("events")
+}
+
+model EventRegistration {
+  id           String                  @id @default(auto()) @map("_id") @db.ObjectId
+  eventId      String                  @db.ObjectId
+  event        Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  leaderUserId String                  @db.ObjectId
+  leader       User                    @relation(fields: [leaderUserId], references: [id], onDelete: Cascade)
+  leaderName   String
+  leaderEmail  String
+  leaderPhone  String
+  teamName     String?
+  status       EventRegistrationStatus @default(REGISTERED)
+  responses    Json
+  teamMembers  Json
+
+  members   EventRegistrationMember[]
+  emailIdentifiers EventRegistrationEmail[]
+  createdAt DateTime                  @default(now())
+  updatedAt DateTime                  @updatedAt
+
+  @@unique([eventId, leaderEmail])
+  @@unique([eventId, leaderUserId])
+  @@index([leaderUserId])
+  @@map("event_registrations")
+}
+
+model EventRegistrationMember {
+  id             String            @id @default(auto()) @map("_id") @db.ObjectId
+  eventId        String            @db.ObjectId
+  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrationId String            @db.ObjectId
+  registration   EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  memberName     String
+  memberEmail    String?
+  memberPhone    String
+  role           String            @default("MEMBER")
+  createdAt      DateTime          @default(now())
+
+  @@unique([eventId, memberPhone])
+  @@index([registrationId])
+  @@map("event_registration_members")
+}
+
+model EventRegistrationEmail {
+  id             String            @id @default(auto()) @map("_id") @db.ObjectId
+  eventId        String            @db.ObjectId
+  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrationId String            @db.ObjectId
+  registration   EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  email          String
+  createdAt      DateTime          @default(now())
+
+  @@unique([eventId, email])
+  @@index([registrationId])
+  @@map("event_registration_emails")
 }

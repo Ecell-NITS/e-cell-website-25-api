@@ -14,8 +14,15 @@ export const errorHandler = (
   let statusCode = 500;
   let message = 'Internal Server Error';
   let errors: unknown[] | undefined = undefined;
+  const parserError = err as Error & { type?: string };
 
-  if (err instanceof AppError) {
+  if (parserError.type === 'entity.too.large') {
+    statusCode = 413;
+    message = 'Request body exceeds the allowed size';
+  } else if (parserError.type === 'entity.parse.failed') {
+    statusCode = 400;
+    message = 'Invalid JSON request body';
+  } else if (err instanceof AppError) {
     statusCode = err.statusCode;
     message = err.message;
   } else if (err instanceof ZodError) {

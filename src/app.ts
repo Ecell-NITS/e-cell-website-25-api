@@ -20,6 +20,11 @@ import bidwiseRoutes from './routes/events/bidwise.routes';
 import startupExpoRoutes from './routes/events/startupExpo.routes';
 import businessHackathonRoutes from './routes/events/businessHackathon.routes';
 import treasureApplyRoutes from './routes/events/treasureApply.routes';
+import {
+  eventAdminRoutes,
+  eventPublicRoutes,
+  eventTeamRoutes,
+} from './routes/events/v2.routes';
 import recruitmentRoutes from './routes/recruitment.routes';
 
 const app = express();
@@ -46,7 +51,8 @@ app.use(
   })
 );
 
-// ── Body parsing ──
+// Dynamic event forms and email templates need more than the legacy 10 KB limit.
+app.use('/api/v2', express.json({ limit: '256kb' }));
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
@@ -70,6 +76,11 @@ app.use('/api/events/bidwise', bidwiseRoutes);
 app.use('/api/events/startupexpo', startupExpoRoutes);
 app.use('/api/events/businesshackathon', businessHackathonRoutes);
 app.use('/api/events/treasurehunt', treasureApplyRoutes);
+
+// Dynamic events v2 (legacy event routes remain available during migration).
+app.use('/api/v2/admin', eventAdminRoutes);
+app.use('/api/v2/events', eventPublicRoutes);
+app.use('/api/v2/teams', eventTeamRoutes);
 
 // Recruitment
 app.use('/api/recruitment', recruitmentRoutes);
